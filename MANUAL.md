@@ -645,9 +645,12 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 
 | file | what it is |
 |---|---|
-| `server.py` | The web page, the Desk behind its key, and the start of everything |
+| `server.py` | The start: puts the game together, starts what runs beside it, serves the pages and ends it all in order |
 | `hooks.py` | What the heroes' activities mean outside the game |
 | `heroworld/__init__.py` | Says where the game's folder is (`ROOT`) and lists the folders below |
+| `heroworld/app.py` | The game put together: every part made from the settings and handed to the others; when the model is wanted, what a restart would cut short, the state and the map for the page |
+| `heroworld/page.py` | The web side: the watch page with its files, state, map and films, and the door to the Desk |
+| `heroworld/config.py` | Every setting with its value when `config.json` does not name it, and the reading of `config.json` |
 | `heroworld/mind.py` | The heroes' mind |
 | `heroworld/days.py` | One calendar for everything that counts by the day |
 | `heroworld/kept.py` | The watch page's state and map are built once for each change of the game, for everyone who asks |
@@ -720,6 +723,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 |---|---|
 | `desk.py` | The Desk: storage and the reading steps |
 | `deskweb.py` | The Desk's web side |
+| `health.py` | The Desk's health tiles: how each part that runs beside the game is doing |
 | `drillbook.py` | The drills on the Desk: the list, your marks, the files |
 | `pages.py` | Pages read from their picture |
 | `scrolls.py` | Documents into Markdown: a folder you fill |

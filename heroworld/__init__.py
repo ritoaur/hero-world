@@ -7,6 +7,9 @@
     outside/   where the game meets something real outside it
     desk/      the Desk, its web side and its settings
     computer/  the camp's computer: arXiv, datasets, a bigger chat model
+    app.py     the game put together from the settings
+    page.py    the web side: the watch page and the door to the Desk
+    config.py  every setting and its value as delivered
     mind.py    the model that plays the heroes
     days.py    one calendar for everything that counts by the day
     kept.py    an answer built once for all who ask

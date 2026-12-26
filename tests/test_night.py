@@ -355,12 +355,12 @@ def page():
 
 def card():
     """The model is wanted at night only for a dream that is due, or for real work, whoever watches."""
-    code = (HERE / "server.py").read_text()
-    code = code[code.index("def watched()") : code.index("mind.wanted, mind.changed")]
+    from heroworld.app import App
+
     g, _ = make(when="2026-12-24T23:01", save=False)
-    ns = dict(game=g, viewers=[1], last_seen=0, time=time, CFG=dict(run_unwatched=True, explore_unwatched=True))
-    exec(code, ns)
-    want = ns["wanted"]
+    a = App.__new__(App)  # only its questions are asked: nothing is put together for it
+    a.game, a.viewers, a.last_seen, a.cfg = g, [1], 0, dict(run_unwatched=True, explore_unwatched=True)
+    want = a.wanted
     g.phase = "roam"
     assert want()
     g.phase = "night"
@@ -381,7 +381,7 @@ def card():
     g.wards = Siege()
     g.wards.siege = dict(boss="x")
     assert want()
-    ns["CFG"]["run_unwatched"] = False
+    a.cfg["run_unwatched"] = False
     assert not want()
 
 

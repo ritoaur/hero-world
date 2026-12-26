@@ -4,26 +4,19 @@
     python3 tests/test_settings.py save       one group
 The restart that the page asks for is tried on a started game in test_edges.py (group restart)."""
 
-from root import ROOT  # first: the way to the game's code
-import ast, json, os, socket, stat, sys, tempfile, time
+from root import ROOT, code_file  # first: the way to the game's code
+import copy, json, os, socket, stat, sys, tempfile, time
 from pathlib import Path
 
 from heroworld.desk import settings
 from heroworld.desk.desk import Bad
+from heroworld import config
 from heroworld.desk.settings import Panel, FIELDS, BY
 
 HERE = ROOT
 
 
-def delivered():
-    """The settings as server.py delivers them, read from its text: starting the server is not needed for it."""
-    for n in ast.parse((HERE / "server.py").read_text()).body:
-        if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "CFG":
-            return {k.arg: ast.literal_eval(k.value) for k in n.value.keywords}
-    raise AssertionError("server.py has no CFG any more")
-
-
-D = delivered()
+D = copy.deepcopy(config.DEFAULTS)  # the settings as the game delivers them
 
 
 def panel(given=None, mode="edit", running=None):
@@ -299,7 +292,7 @@ def page():
         and "/settings.css" in html
     )
     assert "innerHTML" not in js and '"settings"' in (HERE / "static/desk.js").read_text()
-    server = (HERE / "server.py").read_text()
+    server = code_file("page.py").read_text()
     assert '"/settings.js"' in server and '"/settings.css"' in server and (HERE / "static/settings.css").exists()
     assert "config.json.before-*" in (HERE / ".gitignore").read_text()
     print("  the page's files are there, served, and put all text on the page as text")

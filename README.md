@@ -106,7 +106,7 @@ Off until you turn them on:
 
 | where | what |
 |---|---|
-| `server.py` | the start: the watch page, the Desk behind its key, and the world behind them |
+| `server.py` | the start: puts the game together, serves the watch page and the Desk, ends it all in order |
 | `hooks.py` | yours: what the heroes' activities mean outside the game |
 | [`heroworld/`](heroworld) | the game's code, one folder to a part: `atlas` (the land), `things`, `game` (the rules), `dreams`, `outside` (your services), `desk`, `computer` |
 | [`static/`](static) | the pages and their drawings |

@@ -183,7 +183,7 @@ def extract(name, data, most=MAX_FILE, room=2, cpu=90):
 
 
 class Desk:
-    model = ""  # what the notes name as their writer; server.py sets it from "mind": {"name": ...}
+    model = ""  # what the notes name as their writer; app.py sets it from "mind": {"name": ...}
 
     def __init__(self, folder, root, store="", backup=None, papers=None, data=None, elder=None, a_day=5):
         self.dir, self.root, self.url, self.backup_dir, self.papers, self.data, self.elder, self.a_day = (

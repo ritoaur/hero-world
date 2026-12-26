@@ -346,7 +346,7 @@ def video():
 def page():
     js = dense_page("game.js")  # dense: the layout is not what is tested
     html = (HERE / "static/index.html").read_text()
-    srv = (HERE / "server.py").read_text()
+    srv = code_file("page.py").read_text() + (HERE / "server.py").read_text()
     assert (
         "films(N)" in js
         and 'id="dreams-r"' in html

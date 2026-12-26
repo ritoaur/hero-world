@@ -1,6 +1,6 @@
 """The gauges, on a stand-in dashboard only.   python3 tests/test_gauges.py [group ...]"""
 
-from root import ROOT  # first: the way to the game's code
+from root import ROOT, code_file  # first: the way to the game's code
 import copy, http.server, json, re, shutil, sys, tempfile, threading, time
 from pathlib import Path
 from heroworld.atlas import startmap  # first: the tests do not depend on how far the world has grown
@@ -512,7 +512,7 @@ def page():
         and 'id="g-areas"' in (HERE / "static/desk.html").read_text()
     )
     assert (
-        "gauges={}" in (HERE / "server.py").read_text()
+        "gauges={}" in code_file("config.py").read_text()
         and "`gauges`" in (HERE / "MANUAL.md").read_text()
         and "gauges.json" in (HERE / ".gitignore").read_text()
     )

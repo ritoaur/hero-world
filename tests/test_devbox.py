@@ -1,6 +1,6 @@
 """The dev box, with a box, a mind and a store that are made up.   python3 tests/test_devbox.py [group ...]"""
 
-from root import ROOT  # first: the way to the game's code
+from root import ROOT, code_file  # first: the way to the game's code
 import json, random, shutil, sys, tempfile, threading, time
 from pathlib import Path
 from heroworld.atlas import startmap  # first: the tests do not depend on how far the world has grown
@@ -365,7 +365,7 @@ def page():
     from heroworld.outside.devbox import DOING
 
     assert all(f'"{d}"' in imps for d in DOING) and all(f"  {k}(" in imps for v in IMPS.values() for k in v)
-    index, server = (HERE / "static/index.html").read_text(), (HERE / "server.py").read_text()
+    index, server = (HERE / "static/index.html").read_text(), code_file("page.py").read_text()
     assert index.index("/era1.js") < index.index("/imps.js") < index.index("/game.js") and '"/imps.js"' in server
     assert "S.devbox" in (HERE / "static/game.js").read_text() and 'id="devbox"' in index
     for f in ("devbox.json", "drills-waiting.jsonl"):  # lived files: never overwritten, never committed

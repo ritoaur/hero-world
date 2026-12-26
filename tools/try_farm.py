@@ -5,7 +5,7 @@ import json, shutil, signal, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # the game's folder
-CFG = dict(host="127.0.0.1", port=8330)  # as server.py has them when config.json names neither
+CFG = dict(host="127.0.0.1", port=8330)  # as heroworld/config.py has them when config.json names neither
 if (HERE / "config.json").exists():
     CFG.update(json.loads((HERE / "config.json").read_text()))
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 0
