@@ -1,30 +1,33 @@
 """Hero World: the web page (view only), the Desk behind its key, and the world behind it. See README.md and MANUAL.md."""
 
 import copy, ipaddress, os, re, json, signal, sys, threading, time
-import days, desk as desk_, deskweb, pages, scrolls, wards as wards_
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from land import SCREENS, FIND_AT, NODES
-from sweep import Broom, News
-from gauges import Meter
-from news import Card, Press
-from dreamreel import CLIP_ROOM
-from world import Game, Script, HEROES
-from mind import Mind
-from desk import Desk
-from papers import Papers
-from data_sets import DataSets
-from elder import Elder, card_busy
-from wards import Wards
-from sites import Sites
-from deskweb import DeskWeb, load_key
-from devbox import Gate
-from drillbook import Book
-from drills import Keeper
-from kept import Kept
-from settings import Panel
+from heroworld import days
+from heroworld.desk import desk as desk_
+from heroworld.desk import deskweb, pages, scrolls
+from heroworld.outside import wards as wards_
+from heroworld import ROOT
+from heroworld.atlas.land import SCREENS, FIND_AT, NODES
+from heroworld.outside.sweep import Broom, News
+from heroworld.outside.gauges import Meter
+from heroworld.outside.news import Card, Press
+from heroworld.dreams.dreamreel import CLIP_ROOM
+from heroworld.game.world import Game, Script, HEROES
+from heroworld.mind import Mind
+from heroworld.desk.desk import Desk
+from heroworld.computer.papers import Papers
+from heroworld.computer.data_sets import DataSets
+from heroworld.computer.elder import Elder, card_busy
+from heroworld.outside.wards import Wards
+from heroworld.outside.sites import Sites
+from heroworld.desk.deskweb import DeskWeb, load_key
+from heroworld.outside.devbox import Gate
+from heroworld.desk.drillbook import Book
+from heroworld.outside.drills import Keeper
+from heroworld.kept import Kept
+from heroworld.desk.settings import Panel
 
-ROOT = Path(__file__).resolve().parent
 # every setting there is, with its value when config.json does not name it: whatever reaches beyond this folder is off
 CFG = dict(
     speed=1,

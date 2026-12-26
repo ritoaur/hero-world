@@ -2,13 +2,13 @@
 # Every test, all at once, each group in a process of its own; about a minute. tools/test.sh eras night  runs only those suites.
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d); limit=${LIMIT:-110}; want=" $* "
-had=1; [ -e atlas.json ] || { had=0; python3 -B worldgen.py > /dev/null; }      # the tests need a map; one made only for them does not stay (see the end)
+had=1; [ -e atlas.json ] || { had=0; python3 -B -m heroworld.atlas.worldgen > /dev/null; }      # the tests need a map; one made only for them does not stay (see the end)
 run() { # suite, group
   if [ "$want" != "  " ] && [[ "$want" != *" $1 "* ]]; then return; fi
   ( python3 -B -c "
 import faulthandler, runpy, sys
-faulthandler.dump_traceback_later($limit, exit=True); sys.path.insert(0, '.')
-sys.argv = ['test_$1.py'] + sys.argv[1:]; runpy.run_path('test_$1.py', run_name='__main__')" ${2:+"$2"} > "$out/$1${2:+-$2}.log" 2>&1; echo "exit $?" >> "$out/$1${2:+-$2}.log" ) &
+faulthandler.dump_traceback_later($limit, exit=True); sys.path[:0] = ['.', 'tests']
+sys.argv = ['tests/test_$1.py'] + sys.argv[1:]; runpy.run_path('tests/test_$1.py', run_name='__main__')" ${2:+"$2"} > "$out/$1${2:+-$2}.log" 2>&1; echo "exit $?" >> "$out/$1${2:+-$2}.log" ) &
 }
 for g in moves circles files away web; do run drillbook $g; done
 for g in papers sitecheck kept health restart; do run edges $g; done

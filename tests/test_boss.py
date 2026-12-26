@@ -1,0 +1,474 @@
+"""Bosses against stand-in services: nothing real is looked at or restarted.   python3 tests/test_boss.py [group ...]"""
+
+from root import ROOT  # first: the way to the game's code
+import json, shutil, sys, tempfile, threading, time
+from pathlib import Path
+from heroworld.outside import wards
+from heroworld.outside.wards import Wards, redact
+from heroworld.atlas import startmap  # first: the tests do not depend on how far the world has grown
+from heroworld.game.world import Game, Script, HEROES
+from heroworld.desk.desk import Desk
+
+
+def ward(key, boss, kind, check, repair, big=False, nginx=False):
+    return dict(
+        key=key,
+        boss=boss,
+        kind=kind,
+        name=key + (".service" if kind == "unit" else ""),
+        check=check,
+        repair=repair,
+        big=big,
+        nginx=nginx,
+        leans="something",
+    )
+
+
+WARDS = [
+    ward("pihole", "Gravemaw", "container", ["dns", "pi.hole", "127.0.0.1"], True, True),
+    ward("front-proxy", "the Hollow Gatekeeper", "container", ["http", "http://127.0.0.1:80/"], True, True, True),
+    ward("ntfy", "the Mute Bell", "container", ["http", "http://127.0.0.1:8090/"], True),
+    ward("dokuwiki", "the Inkworm", "container", ["http", "http://127.0.0.1:8095/"], True),
+    ward("pages", "the Paper Wraith", "unit", ["http", "http://127.0.0.1:8280/"], True),
+    ward("gitlab", "the Many-Headed Fork", "container", ["state"], False, True),
+    ward("database", "the Elephant King", "container", ["state"], False),
+    ward("chat", "the Whisperer", "unit", ["state"], False),
+]
+
+
+class House:
+    """Stands in for docker, systemctl, dig: what is up, what a restart does, and every command that was given."""
+
+    def __init__(self):
+        self.st = {}
+        self.fix = {}
+        self.cmds = []
+        self.log = "all fine\nERROR: no space left on device password=hunter2\n"
+        self.nginx = True
+        self.docker = True
+
+    def __call__(self, a, limit=20):
+        self.cmds.append(a)
+        n = (
+            a[-1]
+            if a[0] == "docker" and a[1] == "restart"
+            else a[2]
+            if a[:2] == ["docker", "inspect"]
+            else a[3]
+            if a[0] == "systemctl" and len(a) > 3
+            else ""
+        )
+        if a[0] == "docker" and not self.docker:
+            return False, "Cannot connect to the Docker daemon"
+        if a[:2] == ["docker", "inspect"]:
+            s = self.st.get(n, "up")
+            return (
+                (False, "Error: No such object: " + n)
+                if s == "gone"
+                else (
+                    True,
+                    {
+                        "up": "running|healthy|0",
+                        "deaf": "running|unhealthy|0",
+                        "off": "exited||137",
+                        "loop": "restarting||1",
+                        "new": "running|starting|0",
+                    }[s]
+                    + "|false|0|2026-12-23T10:00:00.1Z",
+                )
+            )
+        if a[:3] == ["systemctl", "--user", "show"]:
+            s = self.st.get(n, "up")
+            st, sub, res = {
+                "up": ("active", "running", "success"),
+                "deaf": ("active", "running", "success"),
+                "off": ("inactive", "dead", "success"),
+                "loop": ("activating", "auto-restart", "exit-code"),
+            }[s]
+            return True, f"ActiveState={st}\nSubState={sub}\nResult={res}\nNRestarts=0\nLoadState=loaded"
+        if a[1] == "restart" or a[:3] == ["systemctl", "--user", "restart"]:
+            if self.fix.get(n, True):
+                self.st[n] = "up"
+            return True, n
+        if a[0] == "dig":
+            return (
+                (True, "127.0.0.1")
+                if self.st.get("pihole", "up") == "up"
+                else (False, ";; no servers could be reached")
+            )
+        if a[:2] == ["docker", "exec"]:
+            return self.nginx, "nginx: test"
+        return True, self.log if a[0] in ("docker", "journalctl") else ""
+
+    def restarts(self):
+        return [c for c in self.cmds if "restart" in c]
+
+
+def make(**k):
+    root = Path(tempfile.mkdtemp())
+    h = House()
+    d = Desk(root / "desk", root)
+    t = [1e9]
+    w = Wards(
+        root,
+        None,
+        d,
+        k.pop("wards", WARDS),
+        run=h,
+        repairs=k.pop("repairs", True),
+        clock=lambda: t[0],
+        pause=lambda s: t.__setitem__(0, t[0] + s),
+        **k,
+    )
+    w.sent = []
+    w.push = lambda s: w.sent.append(s["ward"]["key"])
+    w.answers = lambda x: h("dig x".split())[0] if x["key"] == "pihole" else h.st.get(x["name"], "up") == "up"
+    return w, h, d, t, root
+
+
+def rounds(w, n=3):
+    for _ in range(n):
+        w.look()
+
+
+def scout(w):
+    for k in list(w.todo()):
+        assert w.step(k, "Fern")
+
+
+def report(d):
+    return d.q("select * from items order by id desc limit 1")[0]
+
+
+def repairs():
+    w, h, d, t, root = make()
+    rounds(w, 5)
+    assert not w.siege and not h.restarts()
+    # one or two bad checks are no outage; three are
+    h.st["pihole"] = "deaf"
+    rounds(w, 2)
+    assert not w.siege
+    h.st["pihole"] = "up"
+    w.look()
+    h.st["pihole"] = "deaf"
+    rounds(w, 2)
+    assert not w.siege
+    w.look()
+    s = w.siege
+    assert s["boss"] == "Gravemaw" and w.todo() == list(wards.SCOUT) and not w.step("repair", "Fern")
+    scout(w)
+    assert not h.restarts() and w.todo() == ["repair"]
+    assert (
+        w.step("repair", "Moss") and h.restarts() == [["docker", "restart", "pihole"]] and not w.step("repair", "Fern")
+    )
+    w.check()
+    assert s["end"] == "won" and not w.sent
+    r = report(d)
+    assert (
+        r["private"] == 1
+        and "hunter2" not in r["result"]
+        and "[hidden]" in r["result"]
+        and "no space left" in r["result"]
+        and "Moss: restarted pihole" in r["result"]
+    )
+    d.overview()
+    assert "pihole" not in json.dumps(d.public)
+    w.leave()
+    rounds(w)
+    assert w.siege is None
+    # a repair that does not help: two tries, then the owner is told, and no new boss until it has worked again
+    h.st["pihole"] = "deaf"
+    h.fix["pihole"] = False
+    rounds(w)
+    scout(w)
+    w.step("repair", "Fern")
+    w.check()
+    assert w.todo() == ["repair"]
+    w.step("repair", "Fern")
+    w.check()
+    assert w.siege["end"] == "retreated" and w.sent == ["pihole"] and len(h.restarts()) == 3
+    w.leave()
+    rounds(w, 6)
+    assert w.siege is None
+    h.st["pihole"] = "up"
+    w.look()
+    h.st["pihole"] = "deaf"
+    rounds(w)
+    scout(w)
+    assert (
+        w.siege["end"] == "retreated" and "24 hours" in w.siege["why"] and len(h.restarts()) == 3
+    )  # three a day, also after a restart of the game
+    assert len(Wards(root, run=h).past) == 3
+    w.leave()
+    t[0] += 90000
+    h.st["pihole"] = "up"
+    w.look()
+    h.st["pihole"] = "deaf"
+    h.fix["pihole"] = True
+    rounds(w)
+    scout(w)
+    assert w.todo() == ["repair"]
+    h.st["pihole"] = "up"
+    n = len(h.restarts())
+    w.step("repair", "Fern")
+    assert w.siege["end"] == "won" and len(h.restarts()) == n  # back by itself: nothing is touched
+
+
+def never():
+    """Everything that must not be restarted."""
+
+    def one(name, st, why, **set_):
+        w, h, d, t, _ = make()
+        for k, v in set_.items():
+            setattr(h, k, v)
+        h.st[name] = st
+        rounds(w)
+        scout(w)
+        s = w.siege
+        if not s["end"]:
+            w.step("repair", "Fern")
+        assert s["end"] == "retreated" and why in s["why"] and not h.restarts(), (name, st, s.get("why"), h.restarts())
+        assert w.sent == ([] if name == "ntfy" else [s["ward"]["key"]])
+
+    one("pihole", "off", "stopped by hand")
+    one("pihole", "gone", "stopped by hand")
+    one("pages.service", "off", "stopped by hand")
+    one("front-proxy", "deaf", "configuration", nginx=False)
+    for x in WARDS:
+        if not x["repair"]:
+            one(x["name"], "loop", "safe list")
+    w, h, d, t, _ = make(repairs=False)
+    h.st["pihole"] = "deaf"
+    rounds(w)
+    scout(w)
+    s = w.siege
+    assert (
+        s["end"] == "retreated" and "switched off" in s["why"] and not h.restarts() and w.sent == ["pihole"]
+    )  # as delivered
+    assert Wards(Path(tempfile.mkdtemp())).repairs is False
+    w, h, d, t, _ = make()
+    h.docker = False
+    rounds(w, 5)
+    assert (
+        all(x["ward"]["kind"] == "unit" for x in ([w.siege] if w.siege else [])) and not h.restarts()
+    )  # Docker away: no verdict on containers
+    w, h, d, t, _ = make()
+    h.st = dict.fromkeys(("pihole", "ntfy", "dokuwiki", "pages.service"), "deaf")
+    rounds(w)
+    while w.siege:
+        scout(w)
+        assert w.siege["end"] == "retreated" and "at once" in w.siege["why"]
+        w.leave()
+    assert not h.restarts()
+    w, h, d, t, _ = make()
+    h.st["gitlab"] = "new"
+    rounds(w, 9)
+    assert not w.siege
+    assert not any(c[0] not in ("docker", "systemctl", "dig", "journalctl") for c in h.cmds)
+
+
+def file():
+    """The list of services: the example is good, and a mistake is named instead of guessed at."""
+    here = ROOT
+    ex = wards.load(here / "wards.example.json")
+    assert len(ex) == 4 and not any(w["repair"] for w in ex)
+    f = Path(tempfile.mkdtemp()) / "wards.json"
+    good = dict(key="wiki", boss="the Inkworm", kind="unit", name="wiki.service")
+    f.write_text(json.dumps([good]))
+    w = wards.load(f)[0]
+    assert (w["repair"], w["big"], w["nginx"], w["check"]) == (False, False, False, ["state"])
+    for bad in (
+        dict(kind="vm"),
+        dict(name="-rf"),
+        dict(name="a b"),
+        dict(name="x;reboot"),
+        dict(repair="yes"),
+        dict(check=["run", "x"]),
+        dict(check=["http", "file:///etc/passwd"]),
+        dict(check=["dns", "-f", "x"]),
+        dict(check="state"),
+        dict(boss=""),
+        dict(key=""),
+    ):
+        f.write_text(json.dumps([{**good, **bad}]))
+        try:
+            wards.load(f)
+            raise AssertionError(f"accepted {bad}")
+        except ValueError as e:
+            assert "entry 1" in str(e)
+    for t in ([good, good], {}, [1]):
+        f.write_text(json.dumps(t))
+        try:
+            wards.load(f)
+            raise AssertionError(f"accepted {t}")
+        except ValueError:
+            pass
+
+
+def bell():
+    """Nobody comes: it is done all the same."""
+    w, h, d, t, _ = make()
+    h.st["pages.service"] = "loop"
+    rounds(w)
+    w.bell()
+    assert not w.siege["found"]
+    for _ in range(6):
+        t[0] += wards.BELL + 1
+        w.bell()
+    w.check()
+    assert (
+        w.siege["end"] == "won"
+        and h.restarts() == [["systemctl", "--user", "restart", "pages.service"]]
+        and "village bell" in report(d)["result"]
+    )
+
+
+def clumsy():
+    """A look that goes wrong must not hold up the repair."""
+    w, h, d, t, _ = make()
+    h.st["pihole"] = "deaf"
+    rounds(w)
+
+    def bad(w):
+        raise ValueError("oops")
+
+    w.see_machine = w.see_logs = bad
+    scout(w)
+    assert w.todo() == ["repair"]
+
+
+def locks():
+    """Nothing is called while the ward's lock is held: the game holds its own lock when it asks for ours."""
+    w, h, d, t, _ = make()
+    free = lambda: not w.lock._is_owned()
+    file, run_ = d.file_report, w.run
+
+    def report_(*a):
+        assert free()
+        return file(*a)
+
+    def cmd(*a):
+        assert free(), a
+        return run_(*a)
+
+    d.file_report, w.run = report_, cmd
+    w.push = lambda s: w.sent.append(free())
+    for fix in (True, False):
+        h.fix["pihole"] = fix
+        h.st["pihole"] = "deaf"
+        rounds(w)
+        scout(w)
+        w.step("repair", "a")
+        w.check()
+        w.siege["end"] or (w.step("repair", "a"), w.check())
+        assert w.siege["end"]
+        w.leave()
+    assert w.sent == [True]
+
+
+def hide():
+    for a in (
+        "password=hunter2",
+        "PASSWORD: 'hunter2'",
+        "Authorization: Bearer hunter2",
+        "postgres://bob:hunter2@db/x",
+        '"api_key": "hunter2"',
+        "token hunter2",
+        "eyJhunter2aaaaaaaaaaaaaaaaaaaaaa.b.c",
+    ):
+        assert "hunter2" not in redact("x " + a + " y"), redact(a)
+    assert redact("ERROR disk full at /var/lib") == "ERROR disk full at /var/lib"
+
+
+def play(real=True, gear=True, late=False, asleep=False):
+    w, h, d, t, _ = make()
+    root = Path(tempfile.mkdtemp())
+    shutil.copy(ROOT / "practice.json", root)
+    w.pause = lambda s: time.sleep(0.01)
+
+    class B(Script):
+        def decide(self, *a):
+            if asleep:
+                from heroworld.game.world import Paused
+
+                raise Paused()
+            return super().decide(*a)
+
+    g = Game(
+        root,
+        B(),
+        Script(),
+        speed=200,
+        seed=4,
+        roam_minutes=0 if late else 1e9,
+        desk=d,
+        wards=w,
+        practice_hours=0 if real else 0.01,
+    )
+    if gear:
+        for k in ("stone sword", "wooden shield"):
+            x = g.new_thing(k, (0, 0), "Fern")
+            x["left"] = x["of"] = 25 if real else 250
+            g.tools.append(x)
+    ts = [threading.Thread(target=g.hero_loop, args=(n,), daemon=True) for n in HEROES] + [
+        threading.Thread(target=g.direct, daemon=True)
+    ]
+    for x in ts:
+        x.start()
+    time.sleep(0.4)
+    if real:
+        h.st["pihole"] = "deaf"
+        rounds(w)
+    seen, t0 = (
+        [],
+        time.time(),
+    )  # tired heroes may retreat from practice and come back rested: that takes a second fight, and gear that lasts for it
+    while time.time() - t0 < (25 if real else 50) and not (g.slain and g.foe is None):
+        s = json.dumps(g.state())
+        b = g.state()["boss"]
+        assert "pihole" not in s and "restart" not in s and "docker" not in s
+        if b and (not seen or seen[-1] != b["hp"]):
+            seen.append(b["hp"])
+        if asleep:
+            t[0] += 5
+            w.bell()
+        if w.siege and w.siege["stage"] == "check" and not w.siege["end"]:
+            w.check()
+        time.sleep(0.01)
+    time.sleep(0.3)
+    g.stop = True
+    g.touch()
+    assert g.slain, (seen, w.siege, g.phase)
+    print(
+        "  retreats",
+        sum("train harder" in f["text"] for f in g.feed),
+        "| strength over time",
+        seen[:14],
+        "| energy",
+        [d["energy"] for d in g.h.values()],
+        "| gear",
+        [(x["kind"], x["left"]) for x in g.tools],
+    )
+    assert any("trophy" in k for k in g.shelf)
+    assert json.loads((root / "journal.json").read_text())["world"]["slain"] == g.slain
+    assert (len(h.restarts()) == 1) if real else not h.restarts()
+
+
+T = dict(
+    file=file,
+    locks=locks,
+    clumsy=clumsy,
+    repairs=repairs,
+    never=never,
+    bell=bell,
+    hide=hide,
+    fight=play,
+    bare=lambda: play(gear=False),
+    practice=lambda: play(real=False),
+    duringquest=lambda: play(late=True),
+    asleep=lambda: play(asleep=True),
+)
+if __name__ == "__main__":
+    for n in sys.argv[1:] or T:
+        T[n]()
+        print(n, "ok")

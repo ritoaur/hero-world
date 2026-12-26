@@ -1,35 +1,36 @@
+# A leading / means the game's own folder only: the code has folders of the same names, such as heroworld/desk/.
 # keys
-secrets/
+/secrets/
 # your own settings
-config.json
-config.json.before-*
-sites.md
-wards.json
+/config.json
+/config.json.before-*
+/sites.md
+/wards.json
 # the world as it is being lived: kept by the game, saved by its own backup
-atlas.json
-journal.json
-coins.jsonl
-deeds.jsonl
-discoveries.jsonl
-dreams.jsonl
-made.jsonl
-repairs.jsonl
-news.json
-sweep.json
-gauges.json
-errands/
-quests/
-results/
-desk/
+/atlas.json
+/journal.json
+/coins.jsonl
+/deeds.jsonl
+/discoveries.jsonl
+/dreams.jsonl
+/made.jsonl
+/repairs.jsonl
+/news.json
+/sweep.json
+/gauges.json
+/errands/
+/quests/
+/results/
+/desk/
 # what you drop into the task folders, and what comes of it
-tasks/in/
-tasks/working/
-tasks/done/
-tasks/rejected/
-tasks/waiting/
-tasks/redone/
+/tasks/in/
+/tasks/working/
+/tasks/done/
+/tasks/rejected/
+/tasks/waiting/
+/tasks/redone/
 # what you changed on the Desk: prompts of the work directories and of the heroes
-tasks/mine/
+/tasks/mine/
 # leftovers
 __pycache__/
 *.log
@@ -37,5 +38,5 @@ __pycache__/
 ._*
 .DS_Store
 .ruff_cache/
-devbox.json
-drills-waiting.jsonl
+/devbox.json
+/drills-waiting.jsonl

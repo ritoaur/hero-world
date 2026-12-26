@@ -8,7 +8,7 @@ Everything runs on your own machine. As delivered, nothing goes online and nothi
 
 ![The watch page: the village by the river, both heroes with food, energy and pack, the tale so far, the age and the map](watch-page.png)
 
-*The watch page of a trial world with scripted heroes (`python3 try_farm.py 3`).*
+*The watch page of a trial world with scripted heroes (`python3 tools/try_farm.py 3`).*
 
 ## Start
 
@@ -102,6 +102,19 @@ Off until you turn them on:
   - push messages to an ntfy address you give;
   - whatever your own services do.
 
+## How the code is laid out
+
+| where | what |
+|---|---|
+| `server.py` | the start: the watch page, the Desk behind its key, and the world behind them |
+| `hooks.py` | yours: what the heroes' activities mean outside the game |
+| [`heroworld/`](heroworld) | the game's code, one folder to a part: `atlas` (the land), `things`, `game` (the rules), `dreams`, `outside` (your services), `desk`, `computer` |
+| [`static/`](static) | the pages and their drawings |
+| [`tests/`](tests), [`tools/`](tools) | the tests, and the scripts that run, format and deploy |
+
+What the game keeps (your settings, the map, the lived world, the keys) lies beside `server.py`, never inside
+`heroworld/`. [Files](MANUAL.md#files) in the manual names every file.
+
 ## Tests
 
 ```sh
@@ -122,7 +135,7 @@ Copyright (C) 2026 Rito Aur.
 
 GPL-3.0, see [`LICENSE`](LICENSE).
 
-- The word list behind the beep voices, `voices.dict.gz`, is the CMU Pronouncing Dictionary under its own licence, see
-  [`voices.LICENSE`](voices.LICENSE).
+- The word list behind the beep voices, `heroworld/dreams/voices.dict.gz`, is the CMU Pronouncing Dictionary under its
+  own licence, see [`voices.LICENSE`](heroworld/dreams/voices.LICENSE).
 - Models are not included and have licences of their own: Qwen3.5-4B is Apache-2.0, the AnimateDiff motion modules are
   Apache-2.0, and `MirageML/lowpoly-game-building` is CreativeML OpenRAIL-M.

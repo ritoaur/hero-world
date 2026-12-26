@@ -90,7 +90,7 @@ each value, that the address and port can be served, that the time zone exists. 
 makes sense. If the game does not come back, its log says why; put the last copy back with
 `cp config.json.before-<date>-<time> config.json` and start it.
 
-Tests: `python3 test_settings.py`, and the restart on a started game in `python3 test_edges.py restart`.
+Tests: `python3 tests/test_settings.py`, and the restart on a started game in `python3 tests/test_edges.py restart`.
 
 ### Which graphics cards you need
 | your machine | you set | you get |
@@ -142,7 +142,7 @@ title and texts stay off the watch page).
 The model only ever returns text. It has no tools, runs no code, and touches no files.
 
 ## Documents into Markdown
-`scrolls.py`, tests in `test_scrolls.py`. Drop a PDF, a Word file (.docx), an HTML or a text file into `tasks/in/to-markdown/` and one `.md`
+`scrolls.py`, tests in `tests/test_scrolls.py`. Drop a PDF, a Word file (.docx), an HTML or a text file into `tasks/in/to-markdown/` and one `.md`
 file appears in `tasks/done/to-markdown/`, with the document itself beside it in `originals/`.
 
     tasks/in/to-markdown/        drop documents here
@@ -375,7 +375,7 @@ Every tool and building carries a C235 record (`relics.py`, `c235.py`). All of t
 
 ## What they own: packs and storage
 Every thing that can be counted is listed once in `items.py`: its kind (food, raw food, material, good), its plural, where it is kept at home,
-where it comes from and what it is for. A name in a cost or a harvest that is not in that list fails `test_items.py`.
+where it comes from and what it is for. A name in a cost or a harvest that is not in that list fails `tests/test_items.py`.
 
 - **Each hero has a pack of their own**, 12 of each thing (24 with the satchel from the stall). What a hero gathers, hunts or cooks out in the
   world goes into their pack. What does not fit is not taken: it stays where it grew, and the feed says that the pack is full.
@@ -418,13 +418,13 @@ and an improved invention keeps its own. A rune shard that is picked up bears on
   no choice and asks nothing of them. What they make of a word such as DEATH is theirs.
 - **On the page:** the word is in the tooltip of every tool, building and pen, and beside each invention.
 - **Changing the list:** add at the end only. A changed list changes the runes of things that already exist.
-- **Test:** `python3 test_runes.py`
+- **Test:** `python3 tests/test_runes.py`
 
 ## Coins and the market stall (`purse.py`)
 Coins are paid only for work the code can check: finished Desk items and quests, real bosses beaten or fully scouted, inventions, and surplus
 sold at the stall. Practice pays nothing. A third goes to each hero and the rest to the village. `coins.jsonl` is the only record: append only,
 one line per payment or purchase, each with an id made from the event, so a restart never pays or buys twice. Never overwrite it when updating.
-Change pay and prices in `config.json`, for example `"coins": {"pay": {"boss": 60}, "price": {"hat": 90}}`. Tests: `python3 test_purse.py`.
+Change pay and prices in `config.json`, for example `"coins": {"pay": {"boss": 60}, "price": {"hat": 90}}`. Tests: `python3 tests/test_purse.py`.
 
 ## The market (shops.py)
 Sixteen pieces are always for sale. Beside them: four pieces that change every day, three for the season, a travelling merchant about two days in seven (rare things at 1.5 times the price), and a piece for regulars after 3, 6, 10 and 15 purchases. The shelves follow from the date and the world's seed, so a restart changes nothing. What a hero saves for stays for sale to them. New goods go at the END of the lists in purse.py: the records hold their numbers.
@@ -434,13 +434,13 @@ When nothing is planned the heroes keep a small stock (KEEP in craft.py): 4 plan
 Materials build, coins buy. Rooms: hearth room, a second room of their own choice (study, workshop, trophy hall, greenhouse, kitchen: each does something, and the two homes differ), loft and yard.
 One room per home every 20 hours at most (`ROOM_EVERY`), only when no village building is planned. Furniture, wall and floor colours and cottage fronts come from the market; what a hero owns is worked out from `coins.jsonl`,
 where it stands is in `journal.json` under `homes`. A piece only fits places of its kind (`SLOTS`, `ZONE`); the rest waits in the chest, nothing is lost. `GIFTS` are not for sale: posters, trophies and finds from what they did.
-New pieces go at the END of the lists in `homes.py`, with a drawing in `PIECE` (static/art.js); `python3 test_homes.py lists` checks that every piece has one.
+New pieces go at the END of the lists in `homes.py`, with a drawing in `PIECE` (static/art.js); `python3 tests/test_homes.py lists` checks that every piece has one.
 
 **Keepsakes.** At the camp a hero with a cottage may "take a keepsake home from the camp shelf": one spare find, at most every three hours
 (`KEEP_EVERY`). They choose among up to four spares: the rarest, the most common and two by chance. The last of a kind and the trophies
 never leave the shelf. A cottage holds six (`KEEP_MOST` in `items.py`); a seventh sends the oldest back to the shelf. A keepsake does
 nothing: it is named in the words for their home, which a visitor reads too, on the page under the cottage and in the Desk's Inventory.
-Kept in `journal.json` under `homes`, as `keeps`. Test: `python3 test_homes.py keepsakes`.
+Kept in `journal.json` under `homes`, as `keeps`. Test: `python3 tests/test_homes.py keepsakes`.
 
 ## The farm in Barleydown (husbandry.py)
 Once the village stands, Odo the miller teaches at the Barleydown windmill: hens, then bees, goats and sheep. For each kind both heroes learn three
@@ -452,9 +452,9 @@ of them open the next kind, and three with all four make them Farmkeepers. Hives
 Eggs go into the cooking pot, warm milk gives strength, bread and honey fills, four wool make a blanket for better nights outdoors, and the garden
 gives one more after a round with hens, goats or sheep. None of it is sold: the farm earns no coins. While a pen is planned, rooms at home wait.
 Settings in `config.json`: `"farm": {"day_hours": 24, "good_days": 3}`; `{"off": true}` hides it and keeps what is saved. The state is in
-`journal.json` under `farm`. The Desk shows every lesson with its source and what each hero wrote. Tests: `test_husbandry.py`.
-**To see it all in one sitting:** `python3 try_farm.py` starts a separate copy on port 8331 with scripted heroes, days of six minutes and a full
-pack; `python3 try_farm.py 3` starts it with three pens standing. It uses no graphics card, touches nothing of the real world, and ends with Ctrl-C
+`journal.json` under `farm`. The Desk shows every lesson with its source and what each hero wrote. Tests: `tests/test_husbandry.py`.
+**To see it all in one sitting:** `python3 tools/try_farm.py` starts a separate copy on port 8331 with scripted heroes, days of six minutes and a full
+pack; `python3 tools/try_farm.py 3` starts it with three pens standing. It uses no graphics card, touches nothing of the real world, and ends with Ctrl-C
 or after two hours.
 
 ## Looking after the land (tidy.py)
@@ -464,7 +464,7 @@ before they walk on, pick up what lies where they stand, and carry it in a bag t
 day, the rest becomes wood, reeds, sand or ore. Clearing a camp gives back one wood and one stone, and flowers grow there for a day. No coins.
 Every four hours, when three or more places need it, they set up to 20 minutes aside: they are offered only tidying then, apart from the animals'
 rounds; hunger, tiredness, Desk quests, bosses and the news go first.
-Settings in `config.json`: `"tidy": {"every_hours": 4, "minutes": 20}`, `{"off": true}` for the old way. Kept in `journal.json` under `tidy`. Tests: `test_tidy.py`.
+Settings in `config.json`: `"tidy": {"every_hours": 4, "minutes": 20}`, `{"off": true}` for the old way. Kept in `journal.json` under `tidy`. Tests: `tests/test_tidy.py`.
 
 ## The mainland grows (growth.py)
 Every 5 things built or invented (village buildings, animal pens, inventions; not shelters or bridges) earn one new area. A hero opens a trail at the
@@ -475,7 +475,7 @@ The mainland ends at 10 x 8 areas (`BOUNDS` in `worldgen.py`), 60 more than at f
 places for the usual things and one for something rarer: crystals, ore, clay, sand or reeds. A new way goes around what the heroes have built, and if
 there is none, nothing changes. It happens while the game runs: `land.extend()` takes the new area in, `atlas.json` is written first, and open pages
 fetch the new land by themselves.
-Settings in `config.json`: `"growth": {"points": 5, "rest_hours": 8}`, or `{"off": true}`. Tests: `test_growth.py`.
+Settings in `config.json`: `"growth": {"points": 5, "rest_hours": 8}`, or `{"off": true}`. Tests: `tests/test_growth.py`.
 
 ## Work that takes time (`works.py`)
 Buildings are paid for at once and then rise in five stages: marking out, frame, walls, roof, inside. One hero builds, the other carries. A turn takes 40 seconds and three turns make a spell; after that they choose again. Being called away loses nothing, and a site survives a restart (it is in `journal.json`).
@@ -484,20 +484,20 @@ Buildings are paid for at once and then rise in five stages: marking out, frame,
 - **At the bench:** tools, planks, inventions, rooms, pens and blankets also go through stages. New small jobs: mending the tools, playing a tune by the fire.
 - **A calmer day:** they gather only what is needed, small jobs take three times as long, and they set out for a stroll to a far place about once every two hours. Ten minutes of free time and ten minutes of building take turns while there is something to build.
 - **Settings:** `works` in `config.json`; `{"off": true}` brings the old quick days back, and a site under way is then simply finished.
-- **Test:** `python3 test_works.py [house crew restart village bench calm must play]`, no model needed.
+- **Test:** `python3 tests/test_works.py [house crew restart village bench calm must play]`, no model needed.
 
 ## The eras (`eras.py`)
 Land opened beyond the first 20 areas belongs to the era it was opened in, for good (`"era"` in `atlas.json`). In the first such area with room the
 heroes settle: they learn the old skills by doing them, put up the era's buildings and raise its great work. Built: era 1, Prehistory, and era 2, the Ancient world, which begins with the feast that ends the first.
 - **The era ends** when all four are reached: points for finished tasks (60), buildings (2), the great work (12 stones), areas (8). Then both hold a feast.
 - **Points** are in `deeds.jsonl`, one line per finished thing, never twice. Values: `DEEDS`. Everything about an era is one entry in `ERAS`.
-- **Look:** `static/era1.js`, only for areas of era 1. Its drawings stay as they are: a later era gets a file of its own. `art.js` must not change either; `test_eras.py old_look` checks its fingerprint (of everything before the document scene, which stands at its end).
+- **Look:** `static/era1.js`, only for areas of era 1. Its drawings stay as they are: a later era gets a file of its own. `art.js` must not change either; `tests/test_eras.py old_look` checks its fingerprint (of everything before the document scene, which stands at its end).
 - **What an era calls its own** is in its entry in `ERAS`: the building that is the bed, the bench (one more of each good made there), the place of study and the place where the news is told (`bed`, `bench`, `study`, `news`), and the words for raising a part of the great work, telling the news, looking something up and the feast (`say`). `Eras.custom()` reads them. A bed of an earlier era stays a bed; study and news belong to the settlement they live in now.
 - **The Ancient world** (`era2_table.py`): 80 points, 2 of 4 buildings, 12 parts of the aqueduct, 8 areas. Skills: mud bricks, pots, writing on clay, arches. The brick house is the bed, the pottery the bench, the tablet house the study (each kept note is a tablet), the herald stone tells the news. Two new goods, mud bricks and pots, are in `items.py`. Its numbers are first guesses.
 - **Other peoples** (`neighbours.py`): in Ancient land one people settles in every other area before the heroes get there (ibis, cat, goat and bull folk). They and the page learn of a people when a hero sets foot there; the bell tells it once. Where a villager is follows from the clock alone, so they cost nothing. `"eras": {"neighbours": false}` leaves them out.
 - **Look of a later era:** a file of its own, `static/era2.js` with the low-poly buildings in `pieces.js`; the peoples in `folk.js` and `folk_pieces.js`. `game.js` picks by era from one table, `ERA_LOOK` (settlement, dress, boss, news scene, how a part of the great work rises); signs over their heads go into `ERA_SIGN`. A third era is a line in each and a drawing file.
 - **Settings:** `eras` in `config.json`; `{"off": true}` hides the settlement and keeps everything saved.
-- **Test:** `python3 test_eras.py [ground skills whole second deeds safe gates desk old_look play]`, no model needed; `second` plays both eras by script. `python3 test_neighbours.py` for the peoples.
+- **Test:** `python3 tests/test_eras.py [ground skills whole second deeds safe gates desk old_look play]`, no model needed; `second` plays both eras by script. `python3 tests/test_neighbours.py` for the peoples.
 
 ## Nights and dreams (`night.py`)
 
@@ -519,10 +519,10 @@ started for a dream, every 15 minutes, and stopped again.
 - **Pictures:** after every eighth of the night its best dream (bad, shared or returning first) becomes a clip of 16 frames: AnimateDiff through stable-diffusion.cpp,
   then cut down to 128 dots and 24 colours. About 2.5 minutes and 4.75 GB on an RX 7600 XT. It waits while a news reel is being made or, with a chat model on
   the same card, while somebody uses that. The rough look is wanted.
-- **Sound:** every speech sound has its tone, folded into one octave per hero; captions appear with the tones. How a word sounds comes from `voices.dict.gz`, the CMU
+- **Sound:** every speech sound has its tone, folded into one octave per hero; captions appear with the tones. How a word sounds comes from `heroworld/dreams/voices.dict.gz`, the CMU
   Pronouncing Dictionary. The reel itself needs `ffmpeg` and the Python packages Pillow and numpy.
 - With fewer than 4 clips there is no reel. Three hours after waking it is made of what there is. Files: `<desk_dir>/dreams`, 14 nights; the backup keeps a copy of every reel. Nothing is uploaded.
-- By hand: `python3 dreammaker.py clip job.json` and `python3 dreammaker.py reel job.json`; the job fields are in `dream_tick`.
+- By hand: `python3 heroworld/dreams/dreammaker.py clip job.json` and `python3 heroworld/dreams/dreammaker.py reel job.json`; the job fields are in `dream_tick`.
 
 ## The Desk
 `/desk` on the game's address, with the key from `secrets/desk_key` (made at the first start): add knowledge bases (files or pasted text), questions and tasks, and review
@@ -580,7 +580,7 @@ the last nightly backup (older than 26 hours is "look at this"), the shared stor
 reels. Inventory shows the packs and the storage places (see "What they own"); a number that has reached its limit is marked full. Below them
 are the tools and the blanket, the camp shelf, and each hero's furniture with where every piece stands.
 
-Tests: `test_workdirs.py` (prompts, files, doing again, the sign-in and every route without the key, the heroes' prompts). `test_edges.py` starts a scripted game in a folder of its own and reads the Health tiles from it, and tries `paper_tool.py` and `check_sites.py` on stand-ins.
+Tests: `tests/test_workdirs.py` (prompts, files, doing again, the sign-in and every route without the key, the heroes' prompts). `tests/test_edges.py` starts a scripted game in a folder of its own and reads the Health tiles from it, and tries `paper_tool.py` and `check_sites.py` on stand-ins.
 
 ## Bosses: real outages
 `wards.py` can watch services on this machine: Docker containers and systemd user units that you list in a file like `wards.example.json`
@@ -599,7 +599,7 @@ The model picks among the steps on offer and writes one guess about the log for 
 
 **Pages on other servers.** `sites.py` asks for public pages of yours every 5 minutes by the rules in a file like `sites.example.md`
 (`"sites": "sites.md"`), which only you edit; a changed file is read at the next round, and one with a mistake in it leaves the last good rules
-standing (the journal says why). `check_sites.py` decides pass or fail (`python3 check_sites.py sites.md` runs it once by hand; needs `dig`).
+standing (the journal says why). `check_sites.py` decides pass or fail (`python3 heroworld/outside/check_sites.py sites.md` runs it once by hand; needs `dig`).
 Three bad rounds in a row and a boss rises that can only be scouted: nothing is ever changed on another server. Pages that begin to fail
 together are one boss; when all pages of a server fail, the boss is the server. This goes online: to your pages, and to 1.1.1.1 and
 cloudflare.com to see whether this machine itself has a way out. Rounds without one do not count.
@@ -612,7 +612,7 @@ Text it returns is shown on the page as a discovery and kept in `discoveries.jso
 ## Making the world bigger
 The world is `atlas.json`: at first 20 screens of 40x24 tiles, four drawn by hand and the rest generated from the seed. Growing only adds screens
 and opens ways to them; what is there stays. Keep `atlas.json`: without it the world starts again with the first 20. To add a whole row or
-column by hand, stop the game first: `python3 worldgen.py grow west` (or east, north).
+column by hand, stop the game first: `python3 -m heroworld.atlas.worldgen grow west` (or east, north).
 
 ## Backup and restore
 With `backup_dir` set, at every start and every 6 hours two files are written to `backup_dir`, one pair per weekday: `desk-<day>.db` (the Desk) and
@@ -633,66 +633,118 @@ Research at the painted cave and drumming the news are in `eras.py`. The signals
 **Everything they do is to be seen.** Each activity (`doing` of a hero) has a picture on the page: a sign over the head (`SIGN` in
 `static/art.js` and `static/era1.js`), a pose, or, when they are inside a cottage, their face at its window with the sign over the roof
 (`within`). `signOf()` picks the sign: first by what is being made (`CRAFT_SIGN`: flint, hides), then the age's own version (`SIGN1`), then the
-common one. A new activity without a picture fails `python3 test_world.py seen`; add its sign to `era1.js` or a file of its own, since `art.js` is
+common one. A new activity without a picture fails `python3 tests/test_world.py seen`; add its sign to `era1.js` or a file of its own, since `art.js` is
 kept as it was for the old areas.
 
 ## Files
+
+`server.py` starts everything and stays beside the lived world; the rest of the code is the package `heroworld/`, one folder to a
+part of the game. What the game keeps (`config.json`, `atlas.json`, `journal.json`, `secrets/`, `tasks/`, the Desk's folder) lies in
+the game's own folder beside `server.py`, never inside `heroworld/`. In the code a module is named with its folder:
+`from heroworld.game import craft`.
+
+| file | what it is |
+|---|---|
+| `server.py` | The web page, the Desk behind its key, and the start of everything |
+| `hooks.py` | What the heroes' activities mean outside the game |
+| `heroworld/__init__.py` | Says where the game's folder is (`ROOT`) and lists the folders below |
+| `heroworld/mind.py` | The heroes' mind |
+| `heroworld/days.py` | One calendar for everything that counts by the day |
+| `heroworld/kept.py` | The watch page's state and map are built once for each change of the game, for everyone who asks |
+
+**`heroworld/atlas/`: the land**
+
+| file | what it is |
+|---|---|
+| `land.py` | The land as the game uses it |
+| `startmap.py` | For the tests: the starting map, however far the real one has grown |
+| `worldgen.py` | Makes the land, screen by screen, and keeps it in atlas.json |
+
+**`heroworld/things/`: what can be owned**
+
+| file | what it is |
+|---|---|
+| `c235.py` | C235 little-endian burst storage and checked normalization |
+| `items.py` | Every thing the heroes can carry or keep, listed once |
+| `relics.py` | The record every made thing carries |
+| `runes.py` | The rune every made thing bears |
+| `stores.py` | Packs, storage and what is kept one by one: the four operations that change what they own |
+
+**`heroworld/game/`: the rules of the world and the heroes' turns**
+
 | file | what it is |
 |---|---|
 | `boss.py` | Boss fights, real and practice |
-| `c235.py` | C235 little-endian burst storage and checked normalization |
-| `check_sites.py` | Run the rules in sites.md once and print pass or fail with the numbers behind it |
 | `craft.py` | Materials and making |
-| `items.py` | Every thing the heroes can carry or keep, listed once |
-| `stores.py` | Packs, storage and what is kept one by one: the four operations that change what they own |
-| `data_sets.py` | Hugging Face datasets you have fetched |
-| `days.py` | One calendar for everything that counts by the day |
-| `desk.py` | The Desk: storage and the reading steps |
-| `deskweb.py` | The Desk's web side |
-| `settings.py` | The Desk's part "Settings": the list of settings, what is hidden or locked, the checked change of `config.json` |
-| `kept.py` | The watch page's state and map are built once for each change of the game, for everyone who asks |
-| `workdirs.py` | The Desk's work directories: prompts, links, documents; and the heroes' own prompts |
-| `dreammaker.py` | Turns dreams into clips and a morning reel |
-| `dreamreel.py` | The morning reel |
-| `elder.py` | Asking your own bigger chat model, a few times a day and only while nobody else needs it |
+| `era2_table.py` | The second era as the engine reads it |
 | `eras.py` | The eras |
 | `growth.py` | The mainland grows with the village |
 | `homes.py` | Inside the cottages |
-| `hooks.py` | What the heroes' activities mean outside the game |
 | `husbandry.py` | The farm in Barleydown |
 | `invent.py` | Inventing |
-| `land.py` | The land as the game uses it |
-| `mind.py` | The heroes' mind |
-| `news.py` | The daily news quests |
-| `night.py` | Night and dreams |
-| `paper_tool.py` | Asks the local arXiv copy ("arxiv" in config.json, its own library arxivdb and reranker) |
-| `papers.py` | The world computer |
+| `neighbours.py` | The other peoples of the Ancient era |
 | `purse.py` | Coins |
-| `relics.py` | The record every made thing carries |
-| `scrolls.py` | Documents into Markdown: a folder you fill |
-| `server.py` | The web page, the Desk behind its key, and the start of everything |
 | `shops.py` | What is on the shelves of the market today |
-| `sites.py` | Watches public pages of yours on other servers, by the rules in a file like sites.example.md (only you edit it) |
-| `startmap.py` | For the tests: the starting map, however far the real one has grown |
-| `studio.py` | The news studio |
-| `sweep.py` | The sweep |
-| `gauges.py` | The gauges: a traffic dashboard's figures, read in six areas |
-| `devbox.py` | The dev box in the game: when its imps come out, who goes, what is shown |
-| `errands.py` | Errands from outside: the asks in the folder `errands`, the offer on a hero's turn |
-| `tools/errand.py` | The asker's side of an errand, for a program of yours |
-| `drills.py` | One drill at the dev box: the moves, the questions to the model, the rows that are kept |
-| `drillbook.py` | The drills on the Desk: the list, your marks, the files |
 | `tidy.py` | Looking after the land |
-| `try_farm.py` | A separate copy of the world to watch the farm grow in one sitting |
-| `wards.py` | Watches services on this machine, listed in a file of yours (see wards.example.json) |
 | `wild.py` | Living out in the world |
 | `works.py` | Work that takes time and can be watched |
 | `world.py` | The world: rules, quests and the heroes' turns |
-| `worldgen.py` | Makes the land, screen by screen, and keeps it in atlas.json |
+
+**`heroworld/dreams/`: nights, dreams and the morning reel**
+
+| file | what it is |
+|---|---|
+| `dreammaker.py` | Turns dreams into clips and a morning reel |
+| `dreamreel.py` | The morning reel |
+| `night.py` | Night and dreams |
+| `voices.dict.gz`, `voices.LICENSE` | How a word sounds, for the beep voices: the CMU Pronouncing Dictionary and its licence |
+
+**`heroworld/outside/`: where the game meets something real outside it**
+
+| file | what it is |
+|---|---|
+| `check_sites.py` | Run the rules in sites.md once and print pass or fail with the numbers behind it |
+| `devbox.py` | The dev box in the game: when its imps come out, who goes, what is shown |
+| `drills.py` | One drill at the dev box: the moves, the questions to the model, the rows that are kept |
+| `errands.py` | Errands from outside: the asks in the folder `errands`, the offer on a hero's turn |
+| `gauges.py` | The gauges: a traffic dashboard's figures, read in six areas |
+| `news.py` | The daily news quests |
+| `sites.py` | Watches public pages of yours on other servers, by the rules in a file like sites.example.md (only you edit it) |
+| `studio.py` | The news studio |
+| `sweep.py` | The sweep |
+| `wards.py` | Watches services on this machine, listed in a file of yours (see wards.example.json) |
+
+**`heroworld/desk/`: the Desk**
+
+| file | what it is |
+|---|---|
+| `desk.py` | The Desk: storage and the reading steps |
+| `deskweb.py` | The Desk's web side |
+| `drillbook.py` | The drills on the Desk: the list, your marks, the files |
+| `pages.py` | Pages read from their picture |
+| `scrolls.py` | Documents into Markdown: a folder you fill |
+| `settings.py` | The Desk's part "Settings": the list of settings, what is hidden or locked, the checked change of `config.json` |
+| `workdirs.py` | The Desk's work directories: prompts, links, documents; and the heroes' own prompts |
+
+**`heroworld/computer/`: the camp's computer**
+
+| file | what it is |
+|---|---|
+| `data_sets.py` | Hugging Face datasets you have fetched |
+| `elder.py` | Asking your own bigger chat model, a few times a day and only while nobody else needs it |
+| `paper_tool.py` | Asks the local arXiv copy ("arxiv" in config.json, its own library arxivdb and reranker) |
+| `papers.py` | The world computer |
+
+**Beside the code**
+
+| file | what it is |
+|---|---|
 | `static/` | the page: `art.js` draws the first lands, `era1.js` Prehistory, `era2.js` with `pieces.js` the Ancient world, `folk.js` with `folk_pieces.js` its other peoples, `imps.js` the dev box, `game.js` everything that moves |
-| `test_*.py`, `tools/test.sh` | the tests; no model, card or network needed |
+| `tests/`, `tools/test.sh` | the tests; no model, card or network needed. `tests/root.py` is imported first by each: it opens the way to the code and knows the game's folder |
+| `tools/try_farm.py` | A separate copy of the world to watch the farm grow in one sitting |
+| `tools/errand.py` | The asker's side of an errand, for a program of yours |
 | `tools/format.sh` | lays all the code out the same way after a change, lines up to 120 characters: the Python with `ruff` (`ruff.toml`), the page's scripts with `clang-format` (`.clang-format`), the style sheets with `tools/format_css.py`, the two pages with `tools/format_html.py`. A page's layout leans on its sheet (what is a block, flex or grid there), so run it again after changing `display` in a sheet |
-| `tools/same_code.py` | says whether a script or style sheet is still the same code after its layout changed (only spaces and line breaks may differ), and whether a page is still drawn the same (only spaces a browser does not draw may differ); `tools/format.sh` replaces a file only then. The tests read the page's scripts through it, without their layout (`test_layout.py` tests both tools) |
+| `tools/same_code.py` | says whether a script or style sheet is still the same code after its layout changed (only spaces and line breaks may differ), and whether a page is still drawn the same (only spaces a browser does not draw may differ); `tools/format.sh` replaces a file only then. The tests read the page's scripts through it, without their layout (`tests/test_layout.py` tests both tools) |
 | `tools/deploy.sh` | puts a tested copy on another machine of yours |
 | `practice.json` | quests for when the inbox is empty |
 | `tasks/to-markdown.md` | the prompt for documents into Markdown |
@@ -783,7 +835,7 @@ A call that fails is tried again later; the note stays marked until it has gone 
 **Off as delivered** (`news_a_day` is 0), and it stays an add-on: the game brings the heroes' side, you bring the pipeline that makes the
 video. What yours has to offer is listed at the end of this section.
 
-`news.py`, tests in `test_news.py`. Up to `news_a_day` times a day the heroes ask the news pipeline (`news_url`) for fresh news, agree on a story, read it, have a reel made, check each line against the article, judge it and put it on the Desk (`desk/reels`). Nothing is published: every request says `upload: false`.
+`news.py`, tests in `tests/test_news.py`. Up to `news_a_day` times a day the heroes ask the news pipeline (`news_url`) for fresh news, agree on a story, read it, have a reel made, check each line against the article, judge it and put it on the Desk (`desk/reels`). Nothing is published: every request says `upload: false`.
 Settings in `config.json`: `news_a_day` (0 turns it off), `news_gap_hours`, `news_patience_minutes` (how long a step may wait before it is all they are offered), `news_card` (`"own"`: a unit `news-pictures.service` on `big_card`, up only while a reel is made; `"shared"`: a picture server that is always there), `news_pictures` (passed to the pipeline as it is). Restart `hero-world` after a change.
 Room on `big_card` is measured first. If the pictures do not fit beside the chat model, the gatekeeper's `/gk/card` takes it off and puts it back when the reel is done, or when this program stops for any reason.
 State: `news.json`. It is safe to restart in the middle of a reel.
@@ -805,7 +857,7 @@ your pipeline. Moving a chat model off the card to make room needs a gatekeeper 
 without one, give the pictures a card with 7.5 GB free.
 
 ### The news studio
-`studio.py`, tests in `test_studio.py`. While a reel is made both heroes are in the studio: one anchors, one works the camera, and they swap with each reel. The step on screen comes from the run's own `state.json` and `images/` (a picture has its final name only after the pipeline's checks), so nothing is shown that has not happened. No model is asked in there, it costs no food or energy, and the heroes' lines are fixed ones about the craft, never about the story. The reel's words go to the page only. A siege, a Desk quest or hunger pulls a hero away; practice fights wait. If the picture card is busy for more than two minutes they go out again. An error in the scene is logged as `studio:` and cannot touch the reel. The page gets the pictures shrunk to 48x84 from `/backdrop/<run>/<n>.png`, only while that run is on; this needs Pillow, without it the backdrops are plain.
+`studio.py`, tests in `tests/test_studio.py`. While a reel is made both heroes are in the studio: one anchors, one works the camera, and they swap with each reel. The step on screen comes from the run's own `state.json` and `images/` (a picture has its final name only after the pipeline's checks), so nothing is shown that has not happened. No model is asked in there, it costs no food or energy, and the heroes' lines are fixed ones about the craft, never about the story. The reel's words go to the page only. A siege, a Desk quest or hunger pulls a hero away; practice fights wait. If the picture card is busy for more than two minutes they go out again. An error in the scene is logged as `studio:` and cannot touch the reel. The page gets the pictures shrunk to 48x84 from `/backdrop/<run>/<n>.png`, only while that run is on; this needs Pillow, without it the backdrops are plain.
 
 ## The gauges (`gauges.py`)
 The figures of a traffic dashboard of yours, in six areas, three for each hero. `config.json`:
@@ -849,7 +901,7 @@ Times are ISO 8601. A part that is missing costs only its own area, which then s
                              "origin_status": [{"dimensions": {"originResponseStatus": 200}, "count": n}, ...]}}
     dns_analytics  {"zone": {"by_hour": [{"count": n}, ...]}}
 
-`board()` in `test_gauges.py` builds a whole one for an ordinary day, and `python3 test_gauges.py judged` shows what each figure does.
+`board()` in `tests/test_gauges.py` builds a whole one for an ordinary day, and `python3 tests/test_gauges.py judged` shows what each figure does.
 
 Every `every_hours` (6), outside evening and night, the village bell calls the two to the camp. Each checks their own three areas
 ("check the traffic gauge"), and when the last is done one report goes to the Desk, always private: every area with its word, who checked
@@ -863,7 +915,7 @@ not in the evening. A news step that has waited its time and a feast still come 
 
 The watch page shows the six areas with their word and nothing else: no figure and not the site's name. The figures are on the Desk's
 Health part, behind the key. Nothing is restarted, changed or sent because of a gauge; to have the dashboard itself watched as a service,
-put its unit into `wards.json`. The first reading of a day earns 5 coins and one point of the era (`"coins": {"pay": {"gauges": 5}}`). The state is kept in `gauges.json`, with a reading that is open: after a restart it is still open, and an alarm is still an alarm. Tests: `python3 test_gauges.py`.
+put its unit into `wards.json`. The first reading of a day earns 5 coins and one point of the era (`"coins": {"pay": {"gauges": 5}}`). The state is kept in `gauges.json`, with a reading that is open: after a restart it is still open, and an alarm is still an alarm. Tests: `python3 tests/test_gauges.py`.
 
 ## The dev box (`devbox.py`)
 A practice computer beside the camp that is broken on purpose now and then. `config.json`:
@@ -900,7 +952,7 @@ call a drill off, between two steps. It pays no coins and no points of the era, 
 
 What was really broken is kept in the store for the Desk (`cause`). The heroes, the model and the watch page never get it; the page shows
 the kind of imp, what a visitor sees and the last moves. Rows that cannot be sent wait in `drills-waiting.jsonl`; the time of the last
-drill is in `devbox.json`. Tests: `python3 test_devbox.py`.
+drill is in `devbox.json`. Tests: `python3 tests/test_devbox.py`.
 
 ## Errands from outside (`errands.py`)
 Another program on the same machine can ask the heroes for a hand and wait a moment for one of them: a program that draws
@@ -928,10 +980,10 @@ about once a second while they roam), and only as long as it was told to; then i
 The heroes are free to leave an errand: it is one more thing they may do on their turn, offered first. A hero in the
 middle of long work is called away from it once for each ask, so that the offer reaches them in time. The game learns the
 kind only. What the errand is about never reaches it, so it can neither steer the heroes nor show on the watch page.
-Tests: `python3 test_errands.py`.
+Tests: `python3 tests/test_errands.py`.
 
 ## The sweep (`sweep.py`)
 Once a day the heroes may clear out the news pipeline's old video files, one step at a time, in the library. `config.json`: `"sweep": "report"`
 only counts and writes the list to the Desk, `"on"` does it (your decision), empty turns it off. Deleted: run folders over 7 days old whose
 video is byte for byte the saved copy. Never touched: only copies, videos waiting for review or publishing, failed runs, pictures, settings.
-`"sweep_move": true` also moves saved videos over 30 days old to `news_vault`; the news page only plays those once the pipeline's video folder follows symlinks. If a video does not play after a move, it is put back. Tests: `python3 test_sweep.py`.
+`"sweep_move": true` also moves saved videos over 30 days old to `news_vault`; the news page only plays those once the pipeline's video folder follows symlinks. If a video does not play after a move, it is put back. Tests: `python3 tests/test_sweep.py`.
