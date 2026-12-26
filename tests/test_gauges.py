@@ -322,6 +322,9 @@ def play(secs=40):
     )
     feed = [f for f in heard if "gauge" in f["text"] and f["who"] != "Village purse"]
     said = [f for f in feed if f["who"] in HEROES]
+    # with one gauge left, both heroes may set out for it: the one who comes second says so, and that is all they do
+    late = [f for f in said if f["text"] == "went to check a gauge, but it had been checked already"]
+    said = [f for f in said if f not in late]
     assert len(said) == 6 and all(f["text"].endswith("gauge: all is as usual") for f in said), feed
     assert not any(re.search(r"\d", f["text"]) or NAME in f["text"] for f in feed), feed
     by = dict(re.findall(r"(\w+): fine \(checked by (\w+)\)", text))
