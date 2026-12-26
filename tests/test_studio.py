@@ -170,6 +170,9 @@ def dress():
     [g.turn(h) for h in HEROES]
     assert {g.h[h]["doing"] for h in HEROES} == set(studio.HERALD["doing"]["pictures"])
     g.era = dict(n=3)
+    s = g.studio_state()
+    assert s["era"] == 3 and s["steps"][4] == "Bind the book" and s["name"] == "market square"
+    g.era = dict(n=4)  # an era without a scene of its own uses the studio
     assert g.studio_state()["era"] == 0
     g.era_on = False
     assert g.studio_state()["name"] == "news studio"

@@ -18,8 +18,9 @@ const tiny = (q, s, x, y, k) => [...s].forEach((l, i) => GLYPH[l].forEach((r, j)
 const BOXLOOK = [
   {a: "#b98a4e", lit: "#d9ae70", b: "#7a5230", in : "#2b1d14", post: "#7a5230"},
   {a: "#a99e8c", lit: "#c9bfae", b: "#6f675b", in : "#2a2622", post: "#8a6a44"},
-  {a: "#c98a5a", lit: "#e2ab7c", b: "#8f5636", in : "#33190f", post: "#8f6a3e"}
-];  // First Land wood, Prehistory stone and basket, Ancient clay
+  {a: "#c98a5a", lit: "#e2ab7c", b: "#8f5636", in : "#33190f", post: "#8f6a3e"},
+  {a: "#8a6a44", lit: "#a98250", b: "#5b3d28", in : "#241e1c", post: "#3b3f4a"}
+];  // First Land wood, Prehistory stone and basket, Ancient clay, Middle Ages oak and iron
 
 /* one imp, 14 wide and about 16 high, feet at Y+16. f: 0 or 1, the beat. mood: "" up to mischief, "nap", "caught" */
 const IMP = {

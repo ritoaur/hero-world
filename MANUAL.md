@@ -495,7 +495,9 @@ heroes settle: they learn the old skills by doing them, put up the era's buildin
 - **What an era calls its own** is in its entry in `ERAS`: the building that is the bed, the bench (one more of each good made there), the place of study and the place where the news is told (`bed`, `bench`, `study`, `news`), and the words for raising a part of the great work, telling the news, looking something up and the feast (`say`). `Eras.custom()` reads them. A bed of an earlier era stays a bed; study and news belong to the settlement they live in now.
 - **The Ancient world** (`era2_table.py`): 80 points, 2 of 4 buildings, 12 parts of the aqueduct, 8 areas. Skills: mud bricks, pots, writing on clay, arches. The brick house is the bed, the pottery the bench, the tablet house the study (each kept note is a tablet), the herald stone tells the news. Two new goods, mud bricks and pots, are in `items.py`. Its numbers are first guesses.
 - **Other peoples** (`neighbours.py`): in Ancient land one people settles in every other area before the heroes get there (ibis, cat, goat and bull folk). They and the page learn of a people when a hero sets foot there; the bell tells it once. Where a villager is follows from the clock alone, so they cost nothing. `"eras": {"neighbours": false}` leaves them out.
-- **Look of a later era:** a file of its own, `static/era2.js` with the low-poly buildings in `pieces.js`; the peoples in `folk.js` and `folk_pieces.js`. `game.js` picks by era from one table, `ERA_LOOK` (settlement, dress, boss, news scene, how a part of the great work rises); signs over their heads go into `ERA_SIGN`. A third era is a line in each and a drawing file.
+- **The Middle Ages** (`era3_table.py`): 100 points, 2 of 4 buildings, 12 parts of the towered bridge, 8 areas. Skills: framing with beams, forging iron, copying books, building a water wheel. The timber house is the bed, the smithy the bench, the scriptorium the study (each kept note is a book on its shelf), the bell tower rings out the news. Two new goods, beams and ironwork, are in `items.py`; the scriptorium's parchment is hides, a skill of Prehistory. Its numbers are first guesses. News reels are made on a market square (`studio.CRIER`); an outage is a dragon.
+- **An era begins only when it is drawn:** `DRAWN` in `eras.py` names the last era the page has pictures for, now 3. After the feast of that era the world waits, and the page says that the next age is being prepared; no new land opens. When the next era's pictures are in, raise `DRAWN`: the game moves on at its next start.
+- **Look of a later era:** a file of its own, `static/era2.js` with the low-poly buildings in `pieces.js`; the peoples in `folk.js` and `folk_pieces.js`. `game.js` picks by era from one table, `ERA_LOOK` (settlement, dress, boss, news scene, how a part of the great work rises); signs over their heads go into `ERA_SIGN`. The Middle Ages are `static/era3.js`, drawn by hand in flat faces: the first era in which things cast shadows (all the same way), road and water have soft edges, and smoke rises; what moves in a settlement (smoke, the bell, the water wheel) is the look's `live`. A further era is a line in each table and a drawing file.
 - **Settings:** `eras` in `config.json`; `{"off": true}` hides the settlement and keeps everything saved.
 - **Test:** `python3 tests/test_eras.py [ground skills whole second deeds safe gates desk old_look play]`, no model needed; `second` plays both eras by script. `python3 tests/test_neighbours.py` for the peoples.
 
@@ -680,6 +682,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 | `boss.py` | Boss fights, real and practice |
 | `craft.py` | Materials and making |
 | `era2_table.py` | The second era as the engine reads it |
+| `era3_table.py` | The third era as the engine reads it |
 | `eras.py` | The eras |
 | `growth.py` | The mainland grows with the village |
 | `homes.py` | Inside the cottages |
@@ -743,7 +746,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 
 | file | what it is |
 |---|---|
-| `static/` | the page: `art.js` draws the first lands, `era1.js` Prehistory, `era2.js` with `pieces.js` the Ancient world, `folk.js` with `folk_pieces.js` its other peoples, `imps.js` the dev box, `game.js` everything that moves |
+| `static/` | the page: `art.js` draws the first lands, `era1.js` Prehistory, `era2.js` with `pieces.js` the Ancient world, `era3.js` the Middle Ages, `folk.js` with `folk_pieces.js` its other peoples, `imps.js` the dev box, `game.js` everything that moves |
 | `tests/`, `tools/test.sh` | the tests; no model, card or network needed. `tests/root.py` is imported first by each: it opens the way to the code and knows the game's folder |
 | `tools/try_farm.py` | A separate copy of the world to watch the farm grow in one sitting |
 | `tools/errand.py` | The asker's side of an errand, for a program of yours |

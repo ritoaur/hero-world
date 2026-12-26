@@ -611,7 +611,7 @@ def second():
     assert g.feed[-1]["text"].endswith("wanted to read out the news, but there was none")
     del g.feast_time
     # one more of an Ancient good with the pottery, as with the knapping place before; flint is not helped by the pottery
-    assert eras.BENCH == {
+    assert {k: v for k, v in eras.BENCH.items() if v in ("knapping place", "pottery")} == {
         "flint": "knapping place",
         "hides": "knapping place",
         "mud bricks": "pottery",
@@ -628,10 +628,101 @@ def second():
     )
     [at(g2, h, home) for h in HEROES]
     [g2.wild_do(h, "join the feast at the aqueduct") for h in HEROES]
-    assert g2.era["ended"]
+    assert g2.era["n"] == 3 and [q["n"] for q in g2.past] == [1, 2] and g2.past[1]["ended"]  # on into the Middle Ages
     print(
         f"  two eras by script: study at the {g.custom('study')}, news at the {g.custom('news')}, same after a restart"
     )
+
+
+def through(g, goods=()):
+    """Plays the era they are in, the way the game offers it, until its feast is due."""
+    r = g.rules()
+    more = lambda: (hour(g), g.pack.update({k: 24 for k in ("ore", "herbs", *goods)}))
+    i = 0
+    while not (g.era["stones"] == r["great"][1] and g.done_builds() == len(r["build"])):
+        i += 1
+        assert i < 80, (g.era_jobs(), g.plan, g.era)
+        more()
+        jobs = [a for a, _ in g.era_jobs()]
+        assert jobs, g.era
+        g.wild_do(F, jobs[0])
+        if g.plan:
+            g.wild_do(M, f"build the {g.plan}")
+        if g.site:
+            turns(g)
+    k = 0
+    while g.score() < r["deeds"]:
+        g.deed("desk", f"e{g.era['n']}q{k}")
+        k += 1
+    while len(g.era_areas()) < r["areas"]:
+        assert opened(g)
+    [at(g, h, g.base()) for h in HEROES]
+    assert g.feast_time() and all_ways(g) == []
+    return i
+
+
+def settled(g):
+    """Opens land until the era they are in has found its place."""
+    while not g.base():
+        opened(g)
+        g.era_look()
+    return g.base()
+
+
+def third():
+    """An era whose pictures are not there yet does not begin: the world waits after the feast. Once it is drawn, its rules play through."""
+    assert eras.DRAWN == 3 and eras.ready(3) and not eras.ready(4)
+    eras.DRAWN = 2  # as it was before the Middle Ages were drawn: rules, but no pictures
+    assert 3 in eras.ERAS and not eras.ready(3) and eras.ready(2)
+    g, root = make()
+    settle(g)
+    through(g)
+    first = g.base()
+    [g.wild_do(h, "join the feast at the stone circle") for h in HEROES]
+    second_ = settled(g)
+    through(g, ("mud bricks", "pots"))
+    [g.wild_do(h, "join the feast at the aqueduct") for h in HEROES]
+    # the Middle Ages have rules but no pictures: nothing begins, and the page is told that the next age is being prepared
+    assert g.era["n"] == 2 and g.era["ended"] and g.era_state()["last"] and [q["n"] for q in g.past] == [1]
+    assert not g.era_jobs() and not g.era_options(F, second_)
+    g.keep_journal()
+    g, _ = make(root)
+    assert g.era["n"] == 2 and g.era["ended"] and g.era_state()["last"]  # nor after a restart
+    # the day its pictures are there: the age that ended makes room for the next at the start
+    eras.DRAWN = 3
+    g, _ = make(root)
+    assert g.era["n"] == 3 and [q["n"] for q in g.past] == [1, 2] and not g.base()
+    assert g.custom("bed") == "timber house" and g.custom("study") == "scriptorium" and g.study_place() is None
+    home = settled(g)
+    assert home not in (first, second_) and g.era_bed(first) and g.era_bed(second_) and not g.era_bed(home)
+    n = through(g, ("beams", "ironwork"))
+    told = wins(g)
+    assert any("set part 3 of 12 of the towered bridge" in w for w in told), told[-6:]
+    assert any("set the last part: the wheel turns under the towered bridge!" in w for w in told)
+    assert g.study_place() == home and g.era_bed(home) and g.era_fire(home)
+    assert eras.BENCH["beams"] == eras.BENCH["ironwork"] == "smithy"
+    assert set(eras.ERAS[3]["build"]) | {"towered bridge"} <= {b["kind"] for b in g.built}
+    # the news is rung out from the bell tower, in their words
+    g.era["drum"] = 2
+    g.feast_time = lambda: False
+    assert "ring out the news from the bell tower" in g.era_options(F, home)
+    assert g.era_must(F) == ["ring out the news from the bell tower"]
+    doing = []
+    toil = g.toil
+    g.toil = lambda h, what, *a, **k: (doing.append((what, a[2])), toil(h, what, *a, **k))[1]
+    g.wild_do(F, "ring out the news from the bell tower")
+    g.toil = toil
+    assert doing == [("crying the news", ("ringing the bell", "calling it out", "calling it out"))], doing
+    assert g.era["drum"] == 0
+    del g.feast_time
+    # parchment is made of hides, a skill of the first era: it is still theirs, and the first settlement still makes them
+    assert g.knows("hides") and g.knows("beams") and not eras.ready(4)
+    [g.wild_do(h, "join the feast at the towered bridge") for h in HEROES]
+    assert g.era["n"] == 3 and g.era["ended"] and g.era_state()["last"] and g.custom("dance") == "dancing on the bridge"
+    g.keep_journal()
+    g2, _ = make(root)
+    assert g2.era == g.era and [q["n"] for q in g2.past] == [1, 2]
+    print(f"  three eras by script: the third waits until it is drawn, then plays through in {n} rounds")
 
 
 def play():
@@ -682,7 +773,7 @@ def play():
     assert g.base() and g.knows("fire")
 
 
-GROUPS = ("ground", "skills", "whole", "second", "deeds", "safe", "gates", "desk", "old_look", "play")
+GROUPS = ("ground", "skills", "whole", "second", "third", "deeds", "safe", "gates", "desk", "old_look", "play")
 if __name__ == "__main__":
     if len(sys.argv) == 2:
         globals()[sys.argv[1]]()

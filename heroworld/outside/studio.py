@@ -123,7 +123,41 @@ HERALD = dict(
     name="herald's square",
     sits=("steps up to the speaking stone", "unrolls the scroll in the herald's square"),
 )
-LOOKS = {1: FIRE, 2: HERALD}
+CRIER = dict(
+    doing=dict(
+        script=("writing with a quill", "mixing the ink"),
+        wait=("waiting by the candle", "trimming the candle"),
+        pictures=("holding the next page", "painting the pages"),
+        voice=("calling out the news", "holding up the sheet"),
+        captions=("following the letters", "lettering the big sheet"),
+        edit=("binding the book", "binding the book"),
+        done=("taking a bow", "taking a bow"),
+        static=("looking at the spilt ink", "mopping up the ink"),
+    ),
+    says=dict(
+        script=(
+            ("How shall it begin?", "Short, or the ink runs out.", "Where did my quill go?"),
+            ("More gall in this one.", "Black as a raven.", "The next sheet is ready."),
+        ),
+        wait=(("Is the candle burnt down?",), ("Not yet, nearly.",)),
+        pictures=(
+            ("Here is the next page.", "Red or blue for this one?", "I can hold it all day."),
+            ("Hold it flat.", "One more leaf of gold.", "The red runs a little.", "That one is a keeper."),
+        ),
+        voice=(("Hear ye, hear ye!", "Slow and clear."), ("Quiet in the market!", "I hold, you call.")),
+        captions=(("Bigger letters, please.",), ("Next line.",)),
+        edit=(
+            ("This page comes first.", "A little shorter.", "Now the next sheet."),
+            ("Then this one.", "These two belong together.", "Mind the thread."),
+        ),
+        done=(("So it is cried!",), ("Good work, partner.",)),
+        static=(("The ink is all over it.",), ("Then we write it again.",)),
+    ),
+    steps=("Write it with a quill", "Paint the pages", "Call it out", "Letter the big sheet", "Bind the book"),
+    name="market square",
+    sits=("steps up to the market cross", "takes up the quill in the market square"),
+)
+LOOKS = {1: FIRE, 2: HERALD, 3: CRIER}
 FIT = 25  # below this a hero eats or sleeps first; the partner carries on alone
 PATIENT = 120  # so many seconds they wait for the picture card before they go out again
 THUMB = (48, 84)

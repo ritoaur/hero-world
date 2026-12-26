@@ -25,7 +25,8 @@ function where(h, now) {
       y: h.pos[1],
       dir: h.doing === "searching" || h.place === "library" && h.doing === "working" ||
               h.doing === "holding the lever" || h.doing === "at the computer" || h.doing === "painting" ||
-              h.doing === "at the painted cave" || h.doing === "at the tablet house" || h.work && h.work.site ?
+              h.doing === "at the painted cave" || h.doing === "at the tablet house" ||
+              h.doing === "at the scriptorium" || h.work && h.work.site ?
           "up" :
           "down",
       go: false
@@ -65,6 +66,18 @@ const ERA_LOOK = {
     parts: "Parts",
     fire: [0, -6],
     lamp: [4, 3]
+  },
+  3: {
+    settled: settled3,
+    dress: cloak3,
+    foe: DRAGON,
+    desks: DESKS3,
+    studio: studio3,
+    part: crane3,
+    parts: "Parts",
+    fire: [-1, -9],
+    lamp: [0, 3],
+    live: live3
   }
 },
       lookOf = n => ERA_LOOK[n] || ERA_LOOK[1];
@@ -74,6 +87,11 @@ THING.meadow = (c, X, Y, w, h, k) => {
   meadow2(
       c, s.at[0] * SW, s.at[1] * SH,
       (x, y) => row[y] && (FLOOR[s.biome] === row[y][x] || (s.cut || {})[x + "," + y] === "X"), s.biome)
+};
+/* what the Middle Ages add to that ground: shadows of the trees, soft edges at water and road */
+THING.shade = (c, X, Y, w, h, k) => {
+  const s = LAND[k], row = rowsNow(s);
+  shade3(c, row, (x, y) => row[y] && (FLOOR[s.biome] === row[y][x] || (s.cut || {})[x + "," + y] === "X"))
 };
 /* ---- what the heroes changed: picked-over places, buildings, bridges ---- */
 const BARE = (k, g) => "TPONK".includes(k) ? (g ? "2" : "1") : "RrM".includes(k) ? "3" : "4";
@@ -109,7 +127,7 @@ function change() {
           outside: ((S.homes || {})[b.kind.split("'")[0]] || {}).outside,
           level: ((S.homes || {})[b.kind.split("'")[0]] || {}).level
         } :
-            b.kind === "painted cave" || b.kind === "tablet house" ?
+            b.kind === "painted cave" || b.kind === "tablet house" || b.kind === "scriptorium" ?
                                      (n => ({paintings: n, tablets: n}))(
                                          (S.era && S.era.homes.find(e => e.area.join() === at) || {}).paintings) :
                                      0
@@ -183,9 +201,12 @@ function change() {
     }
     (M[k] = M[k] || []).unshift(...neighbours2(q, q.area[0] * SW, q.area[1] * SH))
   }
-  for (const k in LAND)
-    if (LAND[k].era === 2)
-      (M[k] = M[k] || []).unshift(["meadow", 0, -2, 0, 0, k]);
+  for (const k in LAND) {
+    if (LAND[k].era === 3)
+      (M[k] = M[k] || []).unshift(["shade", 0, -2, 0, 0, k]);
+    if (LAND[k].era === 2 || LAND[k].era === 3)
+      (M[k] = M[k] || []).unshift(["meadow", 0, -2, 0, 0, k])
+  }
   for (const k in LAND) {
     const s = LAND[k], sig = JSON.stringify([C[k], M[k]]);
     if (s.sig === sig)
@@ -391,7 +412,12 @@ function scene(s, P, now) {  // draws one whole screen into buf
     const {fire: [fx, fy], lamp: [lx, ly]} = lookOf(old.n);
     if (old.fire)
       flame(g, (old.hearth[0] - ox) * T + fx, (old.hearth[1] - oy) * T + fy, t, 1);
-    old.torches.forEach(([x, y]) => flame(g, (x - ox) * T + lx, (y - oy) * T + ly, t + x))
+    old.torches.forEach(([x, y]) => flame(g, (x - ox) * T + lx, (y - oy) * T + ly, t + x));
+    const live = lookOf(old.n).live;
+    live &&
+        live(
+            g, old, ox, oy, t, S.village.built.filter(b => b.plot && b.area[0] === cx && b.area[1] === cy),
+            Object.values(S.heroes).some(h => h.doing === "crying the news"))
   }
   const folk = (S.neighbours || []).filter(q => q.area[0] === cx && q.area[1] === cy);
   folk.forEach(q => flame(g, (q.plots.hearth[0] - ox) * T, (q.plots.hearth[1] - oy) * T - 6, t, 1));
@@ -731,7 +757,8 @@ function bubbles(P, now) {
 }
 const TINT = {
   1: "rgba(168,96,48,.22)",
-  2: "rgba(222,184,112,.24)"
+  2: "rgba(222,184,112,.24)",
+  3: "rgba(112,124,150,.28)"
 };
 /* the map of the world: areas nobody has walked in yet stay dark */
 function chart() {

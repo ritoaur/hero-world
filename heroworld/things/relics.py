@@ -57,6 +57,11 @@ KINDS = [
     "tablet house",
     "herald stone",
     "aqueduct",
+    "timber house",
+    "smithy",
+    "scriptorium",
+    "bell tower",
+    "towered bridge",
 ]
 GOODS = []  # the kinds of things for sale, filled in by purse.py
 INVENTIONS = {}  # the lists of forms, words, needs and additions, filled in by invent.py
@@ -104,6 +109,11 @@ MADE_OF = {
     "tablet house": "stone",
     "herald stone": "stone",
     "aqueduct": "stone",
+    "timber house": "wood",
+    "smithy": "stone",
+    "scriptorium": "stone",
+    "bell tower": "wood",
+    "towered bridge": "stone",
 }
 
 

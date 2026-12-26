@@ -37,6 +37,7 @@ class Page(BaseHTTPRequestHandler):
         "/era1.js": ("era1.js", "text/javascript; charset=utf-8"),
         "/pieces.js": ("pieces.js", "text/javascript; charset=utf-8"),
         "/era2.js": ("era2.js", "text/javascript; charset=utf-8"),
+        "/era3.js": ("era3.js", "text/javascript; charset=utf-8"),
         "/folk_pieces.js": ("folk_pieces.js", "text/javascript; charset=utf-8"),
         "/folk.js": ("folk.js", "text/javascript; charset=utf-8"),
         "/imps.js": ("imps.js", "text/javascript; charset=utf-8"),

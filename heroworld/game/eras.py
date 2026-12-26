@@ -105,9 +105,17 @@ MAKING = {
 }
 from heroworld.game.era2_table import ERA2, GOODS2, MAKING2
 
+from heroworld.game.era3_table import ERA3, GOODS3, MAKING3
+
 ERAS[2] = ERA2
 GOODS.update(GOODS2)
 MAKING.update(MAKING2)
+ERAS[3] = ERA3
+GOODS.update(GOODS3)
+MAKING.update(MAKING3)
+DRAWN = 3  # the last era the page can draw. An era whose rules are here but whose pictures are not does not begin:
+#            the world waits at the feast's end, as it does when there is no next era at all
+ready = lambda n: n in ERAS and n <= DRAWN
 KINDS = tuple(k for e in ERAS.values() for k in (*e["build"], e["great"][0]))
 BEDS = {e["bed"] for e in ERAS.values()}
 BENCH = {k: e["bench"] for e in ERAS.values() for k in e["learn"] if k in GOODS}  # where a good comes out better
@@ -199,7 +207,7 @@ class Eras:
         )
         self.past = [keep(q) for q in s.get("past", []) if fine(q)]
         self.era = keep(o) if fine(o) else self.new_era(1)
-        if self.era["ended"] and self.era["n"] + 1 in ERAS:
+        if self.era["ended"] and ready(self.era["n"] + 1):
             self.past.append(self.era)
             self.era = self.new_era(self.era["n"] + 1)  # the age ended before the next one was there
         if not o:  # the first time: what was opened beyond the first land is where the first era begins
@@ -705,7 +713,7 @@ class Eras:
             over = len(q["feast"]) == len(self.h)
             if over:
                 q["ended"] = time.time()
-            if over and q["n"] + 1 in ERAS:
+            if over and ready(q["n"] + 1):
                 self.past.append(q)
                 self.era = self.new_era(q["n"] + 1)
         self.tell(h, f"at the feast: {line}" if line else "danced at the feast", "find")
@@ -765,7 +773,7 @@ class Eras:
             skills=[dict(name=v[0], n=q["learnt"].get(k, 0), of=LESSONS) for k, v in r["learn"].items()],
             ended=bool(q["ended"]),
             feast=self.feast_time(),
-            last=ERAS.get(q["n"] + 1) is None,
+            last=not ready(q["n"] + 1),
             next=max(0, round(q["stone_t"] + STONE_REST / self.speed - time.time())),
             homes=[
                 dict(

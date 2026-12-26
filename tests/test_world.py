@@ -402,8 +402,13 @@ def seen_doing():
     assert not bare, f"no picture for {sorted(bare)}"
     from heroworld.game import eras
 
-    made = [v[0] for e in eras.ERAS.values() for v in e["learn"].values()] + list(eras.GOODS)
-    sign = js.split("const CRAFT_SIGN={")[1].split("Object.assign(SIGN")[0] + dense_page("era2.js")
+    drawn = [e for n, e in eras.ERAS.items() if eras.ready(n)]  # an era with rules but no pictures yet does not begin
+    made = [v[0] for e in drawn for v in e["learn"].values()] + [
+        k for e in drawn for k in e["learn"] if k in eras.GOODS
+    ]
+    sign = (
+        js.split("const CRAFT_SIGN={")[1].split("Object.assign(SIGN")[0] + dense_page("era2.js") + dense_page("era3.js")
+    )
     assert all(re.search(rf'(?:"{x}"|\b{x})(?:\(c,X,Y|\]=)', sign) for x in made if "fire" not in x), made
     assert "signOf(h" in page and "SIGN.decorating" in page
     print(f"  {len(doing)} things they do, all to be seen")
