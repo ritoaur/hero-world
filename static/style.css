@@ -1,0 +1,1296 @@
+:root {
+  --night: #17231f;
+  --moss: #22342c;
+  --line: #3b5145;
+  --mist: #c9d6c4;
+  --dim: #8fa594;
+  --paper: #f0e4c4;
+  --ink: #3a2a1c;
+  --faint: #7c6448;
+  --fern: #f08a5d;
+  --mosshero: #9fa8f0;
+  --gold: #f2c14e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--mist);
+  font: 15px/1.45 ui-rounded,"Hiragino Maru Gothic ProN",Seravek,"Segoe UI",system-ui,sans-serif;
+}
+
+main {
+  display: grid;
+  grid-template-columns: 300px minmax(0,1fr) 300px;
+  grid-template-areas: "quest stage told";
+  gap: 20px;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 20px;
+  align-items: start;
+}
+
+.stage {
+  grid-area: stage;
+  min-width: 0;
+}
+
+.quest {
+  grid-area: quest;
+}
+
+.told {
+  grid-area: told;
+}
+
+.frame {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 4px #0e1714,0 0 0 6px var(--line);
+  background: #0e1714;
+}
+
+.frame>canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.frame>canvas.bw {
+  filter: grayscale(1) contrast(1.2);
+}
+
+.bubble {
+  position: absolute;
+  width: max-content;
+  max-width: min(230px,44%);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+  transform: translate(-50%,-100%);
+  pointer-events: none;
+  border-bottom: 3px solid var(--fern);
+  overflow-wrap: anywhere;
+}
+
+#b-Moss {
+  border-color: #6f78cf;
+}
+
+.boss {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(320px,56%);
+  padding: 6px 12px 9px;
+  border-radius: 8px;
+  background: rgba(14,23,20,.86);
+  text-align: center;
+  color: var(--paper);
+  font-size: 14px;
+}
+
+.boss i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: #3a1a1a;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.boss u {
+  display: block;
+  height: 100%;
+  background: #e0473a;
+  transition: width .8s;
+}
+
+.boss[hidden] {
+  display: none;
+}
+
+.banner {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 14px 18px;
+  background: rgba(14,23,20,.86);
+  text-align: center;
+  font-size: 16px;
+  color: var(--paper);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 28px;
+  margin: 12px 4px 10px;
+  color: var(--dim);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* what each hero thinks, under the window: one for each, side by side */
+.heroes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.thought {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--moss);
+  border-radius: 8px;
+  font-size: 13.5px;
+  min-height: 38px;
+  overflow-wrap: anywhere;
+  border-left: 3px solid var(--fern);
+}
+
+.thought.moss {
+  border-left: 0;
+  border-right: 3px solid var(--mosshero);
+  text-align: right;
+}
+
+.thought:empty::before {
+  content: "…";
+  color: var(--dim);
+}
+
+/* the HUD: a plate for each hero in the lower corners of the window, mirrored, and a chip that says who plays them */
+.plate {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  width: max-content;
+  max-width: min(292px,40%);
+  padding: 6px 9px 7px;
+  background: rgba(14,23,20,.8);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(14,23,20,.8);
+  color: var(--paper);
+  pointer-events: none;
+}
+
+.plate.moss {
+  left: auto;
+  right: 8px;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.plate>div {
+  min-width: 0;
+}
+
+.face {
+  width: 32px;
+  height: 48px;
+  image-rendering: pixelated;
+  flex: none;
+}
+
+.plate h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fern h2 {
+  color: var(--fern);
+}
+
+.moss h2 {
+  color: var(--mosshero);
+}
+
+.plate small {
+  font-weight: 400;
+  color: var(--mist);
+  font-size: 12px;
+  margin-left: 3px;
+}
+
+.carry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 5px;
+}
+
+.plate.moss .carry {
+  justify-content: flex-end;
+}
+
+.carry li {
+  padding: 0 5px;
+  font-size: 11.5px;
+  line-height: 17px;
+  background: rgba(240,228,196,.13);
+  border-radius: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.carry .full {
+  background: var(--gold);
+  color: #2b2108;
+  font-weight: 600;
+}
+
+.carry:empty {
+  display: none;
+}
+
+.chip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 3px 10px 4px;
+  background: rgba(14,23,20,.72);
+  color: var(--paper);
+  font-size: 12.5px;
+  border-bottom-left-radius: 8px;
+  pointer-events: none;
+}
+
+.chip:empty {
+  display: none;
+}
+
+.bubble {
+  z-index: 2;
+}
+
+.banner {
+  z-index: 3;
+}
+
+.needs {
+  display: grid;
+  grid-template-columns: auto minmax(34px,1fr) auto minmax(34px,1fr);
+  gap: 3px 6px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--mist);
+}
+
+.needs i {
+  height: 6px;
+  border-radius: 3px;
+  background: #0e1714;
+  overflow: hidden;
+}
+
+.needs b {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #e0a63a;
+  transition: width .6s;
+}
+
+.needs .en {
+  background: #7fc08a;
+}
+
+.area {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 10px 4px;
+  background: rgba(14,23,20,.72);
+  color: var(--paper);
+  font-size: 13px;
+  border-bottom-right-radius: 8px;
+}
+
+.area.right {
+  left: 50%;
+}
+
+.world {
+  background: var(--moss);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.world h2 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+.world small {
+  font-weight: 400;
+  color: var(--dim);
+  font-size: 13px;
+  margin-left: 4px;
+}
+
+.world canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 8px;
+}
+
+.status a {
+  color: var(--gold);
+}
+
+.books h2 {
+  font: 600 18px/1.2 "Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;
+  margin: 0 0 8px;
+}
+
+.books li {
+  padding: 7px 0;
+  border-top: 1px solid #ddcb9f;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.books i {
+  display: block;
+  font-style: normal;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+aside {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* under the window everything stands in two equal columns; what is wide takes both */
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 16px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.panels>* {
+  margin-top: 0!important;
+  height: 100%;
+}
+
+.panels>.homes,.panels>.inventions,.panels>.farm {
+  grid-column: 1/-1;
+}
+
+.devbox ul {
+  grid-template-columns: 1fr!important;
+  gap: 4px!important;
+}
+
+.devbox li {
+  display: flex!important;
+  justify-content: flex-start!important;
+  gap: 8px;
+}
+
+.devbox p+ul:not(:empty) {
+  margin-top: 8px;
+}
+
+.devbox li b {
+  flex: 0 0 3.2em;
+}
+
+.devbox li span {
+  color: var(--mist);
+}
+
+.gauges ul {
+  grid-template-columns: repeat(3,minmax(0,1fr))!important;
+  gap: 8px!important;
+}
+
+.gauges li {
+  grid-template-columns: 1fr!important;
+  gap: 1px!important;
+  border-left: 3px solid #6fae5c;
+  padding-left: 8px;
+}
+
+.gauges li b {
+  font-weight: 600;
+  color: var(--paper);
+  text-transform: capitalize;
+}
+
+.gauges li span {
+  color: var(--mist);
+}
+
+.gauges li.watch {
+  border-color: var(--gold);
+}
+
+.gauges li.act {
+  border-color: #ff7a5c;
+}
+
+.gauges li.act span {
+  color: #ffb39f;
+}
+
+.stores li {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+}
+
+.stores li b {
+  font-weight: 600;
+  color: var(--paper);
+  text-transform: capitalize;
+}
+
+.stores li span {
+  color: var(--mist);
+}
+
+.stores ul {
+  grid-template-columns: 1fr!important;
+  gap: 8px!important;
+}
+
+.scroll {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 16px 18px 18px;
+  border-block: 6px solid #d3bf8f;
+}
+
+.scroll h1 {
+  font: 600 23px/1.2 "Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;
+  margin: 2px 0 12px;
+  text-wrap: balance;
+}
+
+.tag {
+  margin: 0;
+  font-size: 13px;
+  color: var(--faint);
+}
+
+ol,ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.steps {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 14px;
+}
+
+.steps li {
+  padding-left: 22px;
+  position: relative;
+  color: var(--faint);
+}
+
+.steps li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid currentColor;
+  rotate: 45deg;
+}
+
+.steps .done {
+  color: #5b6b3a;
+}
+
+.steps .done::before {
+  background: currentColor;
+}
+
+.steps .now {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.steps .now::before {
+  border-color: #b5482a;
+  background: #b5482a;
+}
+
+.items {
+  border-top: 1px solid #cdb887;
+}
+
+.items li {
+  padding: 7px 0;
+  border-bottom: 1px solid #ddcb9f;
+  font-size: 13.5px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 2px 10px;
+  overflow-wrap: anywhere;
+}
+
+.items b {
+  font-weight: 600;
+  color: #4c6a2b;
+}
+
+.items .ask b {
+  color: #b5482a;
+}
+
+.items .doing {
+  font-weight: 600;
+}
+
+.items .draft b {
+  grid-column: 1/-1;
+}
+
+.items .draft i {
+  color: var(--faint);
+  font-style: normal;
+}
+
+.items details {
+  grid-column: 1/-1;
+}
+
+.items summary {
+  cursor: pointer;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+
+.items details b {
+  display: block;
+  padding-top: 4px;
+}
+
+.items li:not(.fin) {
+  color: var(--faint);
+}
+
+.items .note {
+  display: block;
+  color: var(--ink)!important;
+}
+
+.items .note i {
+  display: block;
+  color: var(--faint);
+  font-size: 12.5px;
+  font-style: normal;
+  margin-top: 2px;
+}
+
+.items .txt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.village {
+  background: var(--moss);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 13.5px;
+}
+
+.village h2 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.village p {
+  margin: 0 0 8px;
+}
+
+.village small {
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cost li {
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: #17231f;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost .got {
+  background: #3f5f35;
+  color: var(--paper);
+}
+
+.tools li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 70px 78px;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.tools i {
+  height: 6px;
+  border-radius: 3px;
+  background: #0e1714;
+  overflow: hidden;
+}
+
+.tools i b {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+
+.tools small {
+  text-align: right;
+}
+
+.built li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.village ul:empty {
+  display: none;
+}
+
+.purse {
+  background: var(--moss);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 16px;
+  font-size: 13.5px;
+}
+
+.purse h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.purse small {
+  color: var(--dim);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.purse h2 small {
+  color: var(--gold);
+}
+
+.purse ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(200px,1fr));
+  gap: 12px 22px;
+}
+
+.purse li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+}
+
+.purse strong {
+  color: var(--gold);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.purse i {
+  grid-column: 1/-1;
+  height: 6px;
+  border-radius: 3px;
+  background: #0e1714;
+  overflow: hidden;
+}
+
+.purse i b {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+
+.purse li small {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+}
+
+.purse p {
+  margin: 10px 0 0;
+  color: var(--dim);
+}
+
+.purse p:empty {
+  display: none;
+}
+
+.inventions {
+  background: var(--moss);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 16px;
+  font-size: 13.5px;
+}
+
+.inventions h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.inventions small {
+  color: var(--dim);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.inventions ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(132px,1fr));
+  gap: 14px 12px;
+}
+
+.inventions li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  text-align: center;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+
+.inventions canvas {
+  width: 64px;
+  height: 88px;
+  image-rendering: pixelated;
+}
+
+.inventions b {
+  font-weight: 600;
+  color: var(--paper);
+}
+
+.tale {
+  background: var(--moss);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.tale h2 {
+  font-size: 15px;
+  margin: 0 0 8px;
+  color: var(--mist);
+}
+
+#feed {
+  max-height: min(74vh,760px);
+  overflow-y: auto;
+  font-size: 13.5px;
+  display: grid;
+  gap: 6px;
+  color: var(--dim);
+}
+
+#feed b {
+  font-weight: 600;
+}
+
+#feed .Fern b {
+  color: var(--fern);
+}
+
+#feed .Moss b {
+  color: var(--mosshero);
+}
+
+#feed .say {
+  color: var(--mist);
+}
+
+#feed .win {
+  color: var(--gold);
+}
+
+#feed .find {
+  color: #b9d6a2;
+}
+
+#feed .Discovery {
+  color: #8fd0d6;
+}
+
+@media(max-width:1280px) {
+  main {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    grid-template-areas: "stage stage" "quest told";
+  }
+}
+
+@media(max-width:940px) {
+  main {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "stage" "quest" "told";
+    padding: 12px;
+  }
+
+  .panels {
+    grid-template-columns: minmax(0,1fr);
+  }
+
+  .bubble {
+    font-size: 11.5px;
+    padding: 4px 7px;
+    max-width: 36%;
+  }
+
+  .chip {
+    display: none;
+  }
+
+  #feed {
+    max-height: 330px;
+  }
+}
+
+@media(max-width:700px) {
+  .plate {
+    position: static;
+    width: auto;
+    max-width: none;
+    border-width: 2px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #0e1714;
+  }
+
+  .plate.moss {
+    flex-direction: row;
+    text-align: left;
+  }
+
+  .plate.moss .carry {
+    justify-content: flex-start;
+  }
+
+  .heroes {
+    grid-template-columns: 1fr;
+  }
+
+  .thought.moss {
+    text-align: left;
+    border-right: 0;
+    border-left: 3px solid var(--mosshero);
+  }
+}
+
+/* the age the heroes are in colours everything around the window: prehistory is hide, ochre and smoke */
+body[data-era="1"] {
+  --night: #1b1714;
+  --moss: #2c251f;
+  --line: #5b4a39;
+  --mist: #d8cbb6;
+  --dim: #a39480;
+  --paper: #e7d3ad;
+  --ink: #3a2415;
+  --faint: #7a5a3c;
+  --gold: #e39a3f;
+}
+
+body[data-era="1"] .scroll {
+  border-radius: 2px 14px 3px 12px;
+  border-block-color: #b98a55;
+}
+
+body[data-era="1"] .scroll h1,body[data-era="1"] .books h2 {
+  font-family: ui-rounded,"Hiragino Maru Gothic ProN",Seravek,"Segoe UI",system-ui,sans-serif;
+  letter-spacing: .02em;
+}
+
+body[data-era="1"] .plate,
+body[data-era="1"] .tale,
+body[data-era="1"] .purse,
+body[data-era="1"] .village,
+body[data-era="1"] .world,
+body[data-era="1"] .inventions,
+body[data-era="1"] .thought {
+  border-radius: 3px 12px 4px 10px;
+}
+
+body {
+  transition: background-color 1.2s;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  body {
+    transition: none;
+  }
+}
+
+.reels #reels {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.reels li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+}
+
+.reels li b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.reels li small {
+  grid-column: 1;
+}
+
+.reels li button {
+  grid-column: 2;
+  grid-row: 1/3;
+  font: inherit;
+  cursor: pointer;
+  color: var(--mist);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 14px;
+  min-height: 36px;
+}
+
+.reels video {
+  grid-column: 1/-1;
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 9/16;
+  background: #000;
+  border-radius: 7px;
+  margin-top: 6px;
+}
+
+.reels p {
+  margin: 0;
+}
+
+.purse .goods {
+  margin-top: 12px;
+  gap: 10px 22px;
+}
+
+.purse .goods li {
+  grid-template-columns: 48px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+}
+
+.goods canvas {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  background: #3d5a49;
+  border-radius: 6px;
+}
+
+.goods span,.goods small {
+  display: block;
+}
+
+.goods .merchant canvas {
+  background: #3a2f52;
+}
+
+#market-p {
+  margin: 0;
+  color: var(--dim);
+}
+
+.homes #rooms {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr));
+  gap: 18px 22px;
+}
+
+.homes #rooms>li {
+  display: block;
+}
+
+.homes canvas {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 6px;
+}
+
+.homes h3 {
+  font-size: 14.5px;
+  margin: 10px 0 2px;
+}
+
+.homes h3.Fern {
+  color: var(--fern);
+}
+
+.homes h3.Moss {
+  color: var(--mosshero);
+}
+
+.homes h3 small {
+  margin-left: 4px;
+}
+
+.homes p {
+  margin: 3px 0;
+  color: var(--dim);
+}
+
+.homes .cost {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.homes .cost li {
+  display: block;
+}
+
+.farm h2+p {
+  margin: 0 0 8px;
+}
+
+.farm .goods {
+  margin-top: 12px;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,250px),1fr));
+}
+
+.farm .goods li {
+  grid-template-columns: 48px minmax(0,1fr);
+  align-items: start;
+}
+
+.farm .goods .cost {
+  display: flex;
+  margin-top: 6px;
+  gap: 6px;
+}
+
+.farm .goods .cost li {
+  display: block;
+}
+
+.farm .cost:empty,.farm .goods:empty {
+  display: none;
+}
+
+/* the age they live in */
+.era #era-b {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr));
+}
+
+.era p {
+  margin: 0 0 12px;
+  max-width: 640px;
+  color: var(--dim);
+}
+
+.era .cost {
+  display: flex;
+  margin-top: 12px;
+  gap: 6px;
+}
+
+.era .cost li {
+  display: block;
+}
+
+#care,#growth {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--dim);
+  max-width: 640px;
+}
+
+#site {
+  margin: 0 0 10px;
+}
+
+#site span {
+  display: block;
+  margin-bottom: 6px;
+}
+
+#site i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(0,0,0,.28);
+  overflow: hidden;
+}
+
+#site b {
+  display: block;
+  height: 100%;
+  background: #f2c14e;
+  transition: width .6s;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  #site b {
+    transition: none;
+  }
+}
+
+/* dreams */
+.dreams p {
+  margin: 0 0 8px;
+  color: var(--dim);
+}
+
+.dreams p:empty,.dreams ol:empty {
+  display: none;
+}
+
+.dreams li {
+  display: grid;
+  grid-template-columns: 52px minmax(0,1fr) auto;
+  gap: 2px 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.dreams b {
+  font-weight: 600;
+}
+
+.dreams b.Fern {
+  color: var(--fern);
+}
+
+.dreams b.Moss {
+  color: var(--mosshero);
+}
+
+.dreams time {
+  color: var(--dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dreams summary {
+  cursor: pointer;
+  padding: 7px 0;
+  color: var(--dim);
+}
+
+.bubble.dream {
+  border-radius: 18px;
+  font-style: italic;
+  opacity: .94;
+}
+
+.dreams #dreams-r {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.dreams #dreams-r:empty {
+  display: none;
+}
+
+.dreams #dreams-r button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--mist);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.dreams #dreams-r button:first-child {
+  flex: 1 0 100%;
+  justify-content: space-between;
+  border-color: var(--gold);
+  padding: 10px 14px;
+}
+
+.dreams #dreams-r button:hover {
+  background: rgba(255,255,255,.06);
+}
+
+.dreams #dreams-r b {
+  font-weight: 600;
+}
+
+.dreams #dreams-r small {
+  color: var(--dim);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dreams #dreams-r video {
+  flex: 1 0 100%;
+  max-height: 78vh;
+  border-radius: 10px;
+  background: #000;
+}

@@ -1,0 +1,8 @@
+[
+ {"title": "Sort the scattered notes", "kind": "sort", "boxes": {"bills": "money to pay", "errands": "things to do or fetch around town", "work": "job tasks"},
+  "items": ["Renew the car insurance payment", "Return the library books", "Reply to the client about the contract draft", "Pay the water bill", "Fix the login bug before the release", "Pick up a birthday cake at the bakery"]},
+ {"title": "Name the lost letters", "kind": "write", "instruction": "Write a clear subject line of at most 8 words for this message. Reply with the subject line only.",
+  "items": ["Hi, the heating in unit 4 has been off since Tuesday and we have a baby at home. Can someone come today?", "Thanks for the tour last week. We would like to go ahead with the second room from March.", "The invoice you sent lists 12 chairs but only 10 arrived. Please send the rest or correct the total.", "Our team outing moved from Friday to Monday because of the storm. Same place, same time."]},
+ {"title": "Stock the winter pantry", "kind": "sort", "boxes": {"cold": "must stay in the fridge", "frozen": "must stay in the freezer", "shelf": "keeps at room temperature"},
+  "items": ["Fresh milk", "A bag of dry rice", "Vanilla ice cream", "Canned tomatoes", "Raw chicken for tonight", "Frozen peas"]}
+]

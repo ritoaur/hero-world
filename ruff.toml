@@ -1,0 +1,3 @@
+# How the Python here is laid out:  ruff format .   (nothing else of ruff is used)
+line-length = 120
+target-version = "py39"

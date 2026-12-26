@@ -1,0 +1,6 @@
+[
+  {"key": "proxy", "boss": "the Hollow Gatekeeper", "kind": "container", "name": "nginx-proxy", "check": ["http", "http://127.0.0.1:80/"], "nginx": true, "repair": false, "big": true, "leans": "every page reached by name"},
+  {"key": "names", "boss": "Gravemaw", "kind": "container", "name": "pihole", "check": ["dns", "example.com", "127.0.0.1"], "repair": false, "big": true, "leans": "name lookups for the whole network"},
+  {"key": "wiki", "boss": "the Inkworm", "kind": "unit", "name": "wiki.service", "check": ["http", "http://127.0.0.1:8095/"], "repair": false, "leans": "the wiki"},
+  {"key": "database", "boss": "the Elephant King", "kind": "container", "name": "postgres", "check": ["state"], "repair": false, "leans": "everything that remembers"}
+]

@@ -1,0 +1,14 @@
+# systemd user unit: copy to ~/.config/systemd/user/, then  systemctl --user enable --now hero-world
+[Unit]
+Description=Hero World: two model-played heroes
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/hero-world
+ExecStart=/usr/bin/python3 -u server.py
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

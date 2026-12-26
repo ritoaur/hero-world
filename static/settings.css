@@ -1,0 +1,106 @@
+/* The Desk's part "Settings". Colours and form controls come from style.css and desk.css. */
+.set-row {
+  display: grid;
+  grid-template-columns: minmax(0,5fr) minmax(0,6fr);
+  gap: 8px 24px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  align-items: start;
+}
+
+.card>h2+.set-row {
+  border-top: 0;
+}
+
+.set-row label {
+  margin: 0;
+  font: 14px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color: var(--paper);
+}
+
+.set-row .hint {
+  margin-top: 4px;
+}
+
+.set-row .set-why {
+  color: var(--gold);
+}
+
+.set-row textarea {
+  font: 13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.set-row input[type=checkbox] {
+  width: 20px;
+  height: 20px;
+  margin: 4px 0 0;
+  accent-color: var(--gold);
+}
+
+.set-row.locked input,.set-row.locked textarea {
+  opacity: .6;
+}
+
+.set-state {
+  color: var(--dim);
+  font-size: 13px;
+  margin: 5px 0 0;
+}
+
+.set-state.new,.set-state.waits {
+  color: var(--gold);
+}
+
+.set-state.bad {
+  color: #ff9d7a;
+}
+
+.set-bar {
+  position: sticky;
+  bottom: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+  align-items: center;
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.45);
+}
+
+.set-bar p {
+  margin: 0;
+}
+
+#settings>.hint {
+  margin: 0 0 16px;
+}
+
+#settings {
+  padding-bottom: 8px;
+}
+
+.set-bar .err {
+  grid-column: 1/-1;
+}
+
+.set-acts {
+  display: flex;
+  gap: 8px;
+}
+
+.set-acts .go {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (max-width:760px) {
+  .set-row,.set-bar {
+    grid-template-columns: 1fr;
+  }
+}

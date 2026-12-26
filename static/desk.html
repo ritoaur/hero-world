@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The Desk · Hero World</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/desk.css">
+  <link rel="stylesheet" href="/drills.css">
+  <link rel="stylesheet" href="/settings.css">
+</head>
+<body>
+  <form id="gate" class="gate" hidden>
+    <h1>The Desk</h1>
+    <label for="key">Key</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <button>Sign in</button>
+    <p class="err" id="gate-err" role="alert"></p>
+    <p class="hint">The key is in <code>secrets/desk_key</code>, in the game's folder.</p>
+  </form>
+  <div id="desk" hidden>
+    <header>
+      <h1>The Desk</h1>
+      <nav class="views" aria-label="Parts of the Desk">
+        <button type="button" data-view="work">Work</button>
+        <button type="button" data-view="desk">Knowledge</button>
+        <button type="button" data-view="reels">Reels</button>
+        <button type="button" data-view="health">Health</button>
+        <button type="button" data-view="inventory">Inventory</button>
+        <button type="button" data-view="settings">Settings</button>
+        <button type="button" data-view="drills" id="drills-b" hidden>Dev box</button>
+      </nav>
+      <a href="/">Watch the heroes</a>
+    </header>
+    <p class="warn" id="trouble" role="status" hidden></p>
+    <div data-v="work" hidden>
+      <div class="chips" id="dirs" role="tablist" aria-label="Work directories"></div>
+      <p class="hint mid" id="p-state"></p>
+      <div class="pair">
+        <form id="pform" class="card" aria-label="Prompt and settings" autocomplete="off">
+          <h2>Prompt and settings</h2>
+          <div id="p-new" hidden>
+            <label for="p-name">Name of the directory</label>
+            <input id="p-name" maxlength="60" placeholder="sort-notes" autocomplete="off">
+            <p class="hint">Small letters, digits and hyphens. Its folders are made under <code>tasks/</code>.</p>
+            <label for="p-kind">What is done with each item</label>
+            <select id="p-kind"><option value="write">Write something for it</option><option value="sort">Sort it into a
+              box</option></select>
+          </div>
+          <label for="p-title">Title</label>
+          <input id="p-title" maxlength="120">
+          <div id="p-write">
+            <label for="p-ins">Instruction: what the heroes are told for each item</label>
+            <textarea id="p-ins" rows="9" maxlength="4000"></textarea>
+          </div>
+          <div id="p-sort" hidden>
+            <label for="p-boxes">Boxes, one per line, as name: what belongs in it</label>
+            <textarea id="p-boxes" rows="5"></textarea>
+          </div>
+          <label for="p-links">Links, one per line: a web address, or kb: and the name of a knowledge base on this
+            Desk</label>
+          <textarea id="p-links" rows="3" placeholder="https://example.org/handbook&#10;kb: Home network"></textarea>
+          <ul class="docs" id="p-linked"></ul>
+          <fieldset class="set" id="p-set">
+            <legend>Settings</legend>
+            <div data-doc>
+              <label for="p-rest_minutes">Rest between two quests, minutes</label>
+              <input id="p-rest_minutes" type="number" min="0" max="1440">
+            </div>
+            <div data-doc>
+              <label for="p-max_mb">Largest file, MB</label>
+              <input id="p-max_mb" type="number" min="1" max="200">
+            </div>
+            <div>
+              <label for="p-max_tokens">Longest answer, tokens</label>
+              <input id="p-max_tokens" type="number" min="50" max="2000">
+            </div>
+            <div data-plain>
+              <label for="p-max_words">Longest answer, words</label>
+              <input id="p-max_words" type="number" min="1" max="400">
+            </div>
+            <label class="check" data-doc><input type="checkbox" id="p-same_words"> Keep only what has the same words as
+              the text</label>
+            <label class="check" data-plain><input type="checkbox" id="p-one_line"> The answer is one line</label>
+            <label class="check" data-plain><input type="checkbox" id="p-copied"> The answer is copied word for word out
+              of the item</label>
+            <label class="check"><input type="checkbox" id="p-off"> Off: nothing is taken in from this directory</label>
+          </fieldset>
+          <details class="paste">
+            <summary>Samples and notes</summary>
+            <label for="p-samples">Samples, one per line: for trying the prompt</label>
+            <textarea id="p-samples" rows="3"></textarea>
+            <label for="p-notes">Notes, for people: the heroes never see them</label>
+            <textarea id="p-notes" rows="4"></textarea>
+          </details>
+          <button id="p-go">Save</button>
+          <p class="err" id="p-err" role="alert"></p>
+          <div class="acts">
+            <button type="button" id="p-back" hidden>Use the prompt that came with the code</button>
+          </div>
+        </form>
+        <section class="card" id="pdocs" aria-label="Documents">
+          <h2>Documents</h2>
+          <p class="hint" id="d-hint"></p>
+          <div class="acts">
+            <button type="button" id="d-add">Add files</button>
+            <input type="file" id="d-file" multiple hidden>
+          </div>
+          <p class="err" id="d-err" role="alert"></p>
+          <div id="d-lists"></div>
+        </section>
+      </div>
+      <div class="pair">
+        <section class="card" aria-label="Parked">
+          <h2>Parked</h2>
+          <p class="hint">In <code>tasks/waiting/</code>. Nothing here is touched until you send it to a directory.</p>
+          <div id="parked"></div>
+        </section>
+        <section class="card" aria-label="Could not be used">
+          <h2>Could not be used</h2>
+          <p class="hint">In <code>tasks/rejected/</code>, each with the reason.</p>
+          <div id="rejected"></div>
+        </section>
+      </div>
+      <form id="hform" class="card" aria-label="The heroes' own prompts" autocomplete="off">
+        <h2>The heroes’ own prompts</h2>
+        <p class="hint">What each hero is told about who they are and how to live. In braces: {h} the hero, {o} the
+          partner, {c} the character, {sites} the places of a quest. Empty a field and save to get back what came with
+          the code.</p>
+        <div class="pair" id="h-chars"></div>
+        <div id="h-texts"></div>
+        <button id="h-go">Save the heroes’ prompts</button>
+        <p class="err" id="h-err" role="alert"></p>
+      </form>
+    </div>
+    <div class="cols" data-v="desk" hidden>
+      <section class="give" aria-label="Give the heroes something">
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="kb" aria-selected="true">Knowledge base</button>
+          <button role="tab" data-tab="research" aria-selected="false">Question</button>
+          <button role="tab" data-tab="task" aria-selected="false">Task</button>
+        </div>
+        <form id="add">
+          <div data-for="kb">
+            <label for="kb-title">Name</label>
+            <input id="kb-title" maxlength="120" placeholder="Home network">
+          </div>
+          <div data-for="research" hidden>
+            <label for="q-title">What do you want to know?</label>
+            <textarea id="q-title" rows="3" maxlength="400"></textarea>
+            <fieldset id="q-kbs">
+              <legend>Look in</legend>
+            </fieldset>
+          </div>
+          <div data-for="task" hidden>
+            <label for="t-title">Title</label>
+            <input id="t-title" maxlength="120" placeholder="Sort today's notes">
+            <label for="t-how">What should they do?</label>
+            <select id="t-how"><option value="sort">Sort lines into boxes</option><option value="write">Write something
+              for each line</option></select>
+            <div id="t-sort">
+              <label for="t-boxes">Boxes, one per line, as name: what belongs in it</label>
+              <textarea id="t-boxes" rows="3" placeholder="home: chores at home&#10;work: job tasks"></textarea>
+            </div>
+            <div id="t-write" hidden>
+              <label for="t-ask">Instruction</label>
+              <textarea id="t-ask" rows="2" placeholder="Write a polite two-sentence reply."></textarea>
+            </div>
+            <label for="t-items">Lines, one item each</label>
+            <textarea id="t-items" rows="5"></textarea>
+          </div>
+          <label for="prio">When</label>
+          <select id="prio"><option value="free">When they are
+            free</option><option value="now">Now</option><option value="hold">Not yet</option></select>
+          <label class="check"><input type="checkbox" id="private"> Private: keep it off the watch
+            page<span id="private-store" hidden> and out of the shared store</span></label>
+          <button id="add-go">Create knowledge base</button>
+          <p class="err" id="add-err" role="alert"></p>
+        </form>
+      </section>
+      <section class="list" aria-label="On the desk">
+        <p class="empty" id="empty" hidden>Nothing on the desk yet. Create a knowledge base, then add files or text to
+          it.</p>
+        <div id="items"></div>
+      </section>
+    </div>
+    <div data-v="reels" hidden>
+      <p class="empty mid" id="no-reels">No reel has been made yet, and nothing has been learned on the farm.</p>
+      <section id="reels" class="card" hidden aria-label="News reels">
+        <h2>News reels</h2>
+        <p class="hint">Made by the heroes from one article each. Nothing here is published. A small model compared each
+          line with the article, so watch a reel before you use it.</p>
+        <div id="reel-list"></div>
+      </section>
+      <section id="school" class="card" hidden aria-label="Farm school">
+        <h2>Farm school</h2>
+        <p class="hint" id="school-t"></p>
+        <div id="school-list"></div>
+      </section>
+    </div>
+    <div data-v="health" hidden>
+      <div class="tiles" id="health"></div>
+      <h2 class="sect" id="g-h" hidden></h2>
+      <p class="hint mid" id="g-t" hidden></p>
+      <div class="tiles" id="g-areas"></div>
+    </div>
+    <div data-v="drills" id="drills" hidden></div>
+    <div data-v="settings" id="settings" hidden></div>
+    <div data-v="inventory" hidden>
+      <p class="hint mid" id="inv-t"></p>
+      <div class="pair" id="inv-packs"></div>
+      <div class="row5" id="inv-stores"></div>
+      <div class="trio" id="inv-homes"></div>
+      <div id="inv-more"></div>
+      <section class="card">
+        <h2>Every thing there is</h2>
+        <table class="things" id="inv-items"></table>
+      </section>
+    </div>
+  </div>
+  <script src="/drills.js"></script>
+  <script src="/settings.js"></script>
+  <script src="/desk.js"></script>
+</body>
+</html>

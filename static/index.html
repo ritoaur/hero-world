@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hero World</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <section class="stage" aria-label="The world">
+      <div class="frame">
+        <canvas id="c" width="640" height="384" role="img" aria-label="Top-down view of the two heroes on their quest"></canvas>
+        <div class="bubble" id="b-Fern" hidden></div>
+        <div class="bubble" id="b-Moss" hidden></div>
+        <div class="area" id="a-Fern"></div>
+        <div class="area right" id="a-Moss" hidden></div>
+        <div class="boss" id="boss" hidden><b id="boss-name"></b><i><u id="boss-hp"></u></i></div>
+        <div class="chip" id="mind"></div>
+        <article class="plate fern" id="p-Fern" aria-label="Fern">
+          <canvas class="face" id="f-Fern" width="16" height="24"></canvas>
+          <div>
+            <h2>Fern <small id="d-Fern"></small></h2>
+            <div class="needs">
+              <span>Food</span>
+              <i><b id="f1-Fern"></b></i>
+              <span>Energy</span>
+              <i><b class="en" id="e1-Fern"></b></i>
+            </div>
+            <ul class="carry" id="k-Fern" aria-label="Fern's pack"></ul>
+          </div>
+        </article>
+        <article class="plate moss" id="p-Moss" aria-label="Moss">
+          <canvas class="face" id="f-Moss" width="16" height="24"></canvas>
+          <div>
+            <h2>Moss <small id="d-Moss"></small></h2>
+            <div class="needs">
+              <span>Food</span>
+              <i><b id="f1-Moss"></b></i>
+              <span>Energy</span>
+              <i><b class="en" id="e1-Moss"></b></i>
+            </div>
+            <ul class="carry" id="k-Moss" aria-label="Moss's pack"></ul>
+          </div>
+        </article>
+        <div class="banner" id="banner" hidden></div>
+      </div>
+      <div class="status">
+        <span id="card"></span>
+        <a href="/desk">The Desk</a>
+      </div>
+      <div class="heroes">
+        <p class="thought fern" id="t-Fern"></p>
+        <p class="thought moss" id="t-Moss"></p>
+      </div>
+      <div class="panels">
+        <section class="purse dreams" id="dreams" hidden>
+          <h2>Dreams <small id="dreams-n"></small></h2>
+          <p id="dreams-t"></p>
+          <div id="dreams-r"></div>
+          <ol id="dreams-l"></ol>
+          <details id="dreams-m" hidden>
+            <summary></summary>
+            <ol id="dreams-o"></ol>
+          </details>
+        </section>
+        <section class="purse era" id="era" hidden>
+          <h2>The age <small id="era-n"></small></h2>
+          <p id="era-t"></p>
+          <ul id="era-b"></ul>
+          <ul class="cost" id="era-s"></ul>
+        </section>
+        <section class="world">
+          <h2>The world <small id="mapped"></small></h2>
+          <canvas id="map" width="400" height="192" role="img" aria-label="Map of the discovered areas with both heroes and their camps"></canvas>
+          <p id="growth" hidden></p>
+          <p id="care" hidden></p>
+        </section>
+        <section class="village" id="village" hidden>
+          <h2>The village</h2>
+          <div id="site" hidden><span id="site-t"></span><i><b id="site-b"></b></i></div>
+          <p id="plan"></p>
+          <ul class="cost" id="cost"></ul>
+          <ul class="tools" id="tools"></ul>
+          <ul class="built" id="built"></ul>
+        </section>
+        <section class="purse stores" id="stores" hidden>
+          <h2>The stores <small id="stores-n"></small></h2>
+          <ul id="stores-l"></ul>
+        </section>
+        <section class="purse gauges" id="gauges" hidden>
+          <h2>The gauges <small id="gauges-n"></small></h2>
+          <ul id="gauges-l"></ul>
+        </section>
+        <section class="purse devbox" id="devbox" hidden>
+          <h2>The dev box <small id="devbox-n"></small></h2>
+          <p id="devbox-t"></p>
+          <ul id="devbox-l"></ul>
+        </section>
+        <section class="purse reels" id="news" hidden>
+          <h2>News reels <small id="news-n"></small></h2>
+          <p id="news-t"></p>
+          <p id="news-l" hidden></p>
+          <ul id="reels"></ul>
+        </section>
+        <section class="purse" id="purse" hidden>
+          <h2>Purses <small id="purse-t"></small></h2>
+          <ul id="purses"></ul>
+          <p id="owned"></p>
+        </section>
+        <section class="purse homes" id="homes" hidden>
+          <h2>At home</h2>
+          <ul id="rooms"></ul>
+        </section>
+        <section class="purse farm" id="farm" hidden>
+          <h2>The farm <small id="farm-n"></small></h2>
+          <p id="farm-t"></p>
+          <ul class="cost" id="farm-c"></ul>
+          <ul class="goods" id="pens"></ul>
+        </section>
+        <section class="purse" id="market" hidden>
+          <h2>The market <small id="market-t"></small></h2>
+          <p id="market-p"></p>
+          <ul class="goods" id="goods"></ul>
+        </section>
+        <section class="inventions" id="inventions" hidden>
+          <h2>Inventions <small id="inv-n"></small></h2>
+          <ul id="inv"></ul>
+        </section>
+      </div>
+    </section>
+    <aside class="quest">
+      <section class="scroll">
+        <p class="tag" id="tag"></p>
+        <h1 id="title">Hero World</h1>
+        <ol class="steps" id="steps"></ol>
+        <ul class="items" id="items"></ul>
+      </section>
+      <section class="scroll books" id="books" hidden>
+        <h2>On the reading table</h2>
+        <ul id="book-list"></ul>
+      </section>
+    </aside>
+    <aside class="told">
+      <section class="tale">
+        <h2>The tale so far</h2>
+        <ol id="feed"></ol>
+      </section>
+    </aside>
+  </main>
+  <script src="/art.js"></script>
+  <script src="/era1.js"></script>
+  <script src="/pieces.js"></script>
+  <script src="/era2.js"></script>
+  <script src="/folk_pieces.js"></script>
+  <script src="/folk.js"></script>
+  <script src="/imps.js"></script>
+  <script src="/game.js"></script>
+</body>
+</html>

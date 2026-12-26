@@ -1,0 +1,14 @@
+# Layout of the page scripts (static/*.js): clang-format changes line breaks and spaces only, never a quote or a semicolon.
+Language: JavaScript
+BasedOnStyle: Google
+ColumnLimit: 120
+IndentWidth: 2
+JavaScriptQuotes: Leave
+BreakStringLiterals: false
+InsertTrailingCommas: None
+ReflowComments: false
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Empty
