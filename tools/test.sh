@@ -13,7 +13,7 @@ sys.argv = ['tests/test_$1.py'] + sys.argv[1:]; runpy.run_path('tests/test_$1.py
 for g in moves circles files away web; do run drillbook $g; done
 for g in papers sitecheck kept health restart; do run edges $g; done
 for g in listed shown save refused page; do run settings $g; done
-for s in boss days desk homes husbandry invent mind news purse sites studio sweep tidy; do run $s; done
+for s in boss days desk homes husbandry invent ledger mind news purse sites studio sweep tidy; do run $s; done
 for g in seen rules village grow survive script real random roam roam-random late; do run world $g; done
 for g in meet four apart safe first_age; do run neighbours $g; done
 for g in house crew restart village bench calm must play; do run works $g; done

@@ -30,6 +30,8 @@ def main():
         threading.Thread(target=wards.watch, daemon=True).start()
     if sites:
         threading.Thread(target=sites.watch, daemon=True).start()
+    if app.ledger:
+        threading.Thread(target=app.ledger.watch, daemon=True).start()
     if game.dream_films:
         threading.Thread(target=game.dream_loop, daemon=True).start()
     if game.press:

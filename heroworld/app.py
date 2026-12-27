@@ -13,6 +13,7 @@ from heroworld.outside.gauges import Meter
 from heroworld.outside.news import Card, Press
 from heroworld.dreams.dreamreel import CLIP_ROOM
 from heroworld.game.world import Game, Script
+from heroworld.game import eras as eras_
 from heroworld.mind import Mind
 from heroworld.desk.desk import Desk
 from heroworld.desk.health import health
@@ -20,7 +21,8 @@ from heroworld.computer.papers import Papers
 from heroworld.computer.data_sets import DataSets
 from heroworld.computer.elder import Elder, card_busy
 from heroworld.outside.wards import Wards
-from heroworld.outside.sites import Sites
+from heroworld.outside.sites import Gate as SiteGate, Sites
+from heroworld.outside.ledger import Ledger
 from heroworld.desk.deskweb import DeskWeb, load_key
 from heroworld.outside.devbox import Gate
 from heroworld.desk.drillbook import Book
@@ -98,7 +100,11 @@ class App:
             if cfg["wards"] or cfg["sites"]
             else None
         )
-        sites = Sites(root / cfg["sites"], wards) if wards and cfg["sites"] else None
+        sites = (
+            Sites(root / cfg["sites"], wards, gate=SiteGate(cfg["sites_gate"]) if cfg["sites_gate"] else None)
+            if wards and cfg["sites"]
+            else None
+        )
         game = Game(
             root,
             Script() if scripted else mind,
@@ -179,6 +185,9 @@ class App:
         game.reader = reader
         self.mind, self.papers, self.data, self.elder, self.desk, self.web = mind, papers, data, elder, desk, web
         self.wards, self.sites, self.game, self.reader = wards, sites, game, reader
+        self.ledger = (
+            Ledger(root, {n: e["name"] for n, e in eras_.ERAS.items()}, **cfg["ledger"]) if cfg["ledger"] else None
+        )  # the public page of what was finished
         mind.wanted, mind.changed = self.wanted, game.touch
         self.born = time.time()
         web.health = lambda: health(self)

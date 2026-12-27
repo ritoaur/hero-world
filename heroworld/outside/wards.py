@@ -2,7 +2,7 @@
 a fight): scout, repair if that is allowed, check, report. The commands are all written here; neither the heroes, the model nor a log can add or change one.
 
 Nothing is ever restarted unless config.json says "wards_repair": true. Even then never: anything not marked `repair`, anything that was stopped by hand, anything when several services fail at once,
-anything after 2 tries in one siege or 3 in a day. Pages on other servers (sites.py) are looked at and reported, never touched. "wards": "" in config.json turns it all off."""
+anything after 2 tries in one siege or 3 in a day. Pages on other servers (sites.py) are looked at and reported, and touched only where you set up a gate for one. "wards": "" in config.json turns it all off."""
 
 import json, re, shutil, subprocess, threading, time, urllib.error, urllib.request
 from collections import deque
@@ -216,6 +216,8 @@ class Wards:
         return self.state(w)[0] in ("running", "starting")
 
     def works(self, w):
+        if w["kind"] == "site":
+            return self.sites.passes(w)
         return self.state(w)[0] == "running" and self.answers(w)
 
     # The game asks for our lock while it holds its own, so nothing here may call out (the Desk, ntfy, a command) while holding `lock`.
@@ -309,7 +311,7 @@ class Wards:
             if k == "repair":
                 return self.repair(s, who)
             try:
-                text = self.sites.see(k, w) if w["kind"] == "site" else getattr(self, "see_" + k)(w)
+                text = self.sites.see(k, w, who) if w["kind"] == "site" else getattr(self, "see_" + k)(w)
             except Exception as e:
                 print("could not look at", k, repr(e), flush=True)
                 text = f"Could not be looked at ({type(e).__name__})."  # never a reason to hold up a repair
@@ -384,7 +386,7 @@ class Wards:
         w = s["ward"]
         st, _ = self.state(w)
         if w["kind"] == "site":
-            return "It runs on another server, where nothing is touched from here."
+            return self.sites.why_not(w, s.get("tried", ()), self.past)
         if not self.repairs:
             return "Restarts are switched off, so it was only looked at."
         if not w["repair"]:
@@ -434,15 +436,21 @@ class Wards:
             self.past.append(p)
             with open(self.file, "a") as f:
                 f.write(json.dumps(p) + "\n")  # written first: a crash must not lose count
-            self.note(s, f"{who}: restarted {k}")
-        ok, t = self.run(
-            ["docker", "restart", w["name"]]
-            if w["kind"] == "container"
-            else ["systemctl", "--user", "restart", w["name"]],
-            120,
-        )
+            if w["kind"] != "site":
+                self.note(s, f"{who}: restarted {k}")
+        if w["kind"] == "site":
+            word, ok, t = self.sites.mend(w, who, dict(s["found"]), s.setdefault("tried", []), self.brain)
+            with self.lock:
+                self.note(s, f"{who}: asked its server to {word} it. The answer: {redact(t)}")
+        else:
+            ok, t = self.run(
+                ["docker", "restart", w["name"]]
+                if w["kind"] == "container"
+                else ["systemctl", "--user", "restart", w["name"]],
+                120,
+            )
         with self.lock:
-            if not ok:
+            if not ok and w["kind"] != "site":
                 self.note(s, "The restart command failed: " + redact(t)[-200:])
             s["stage"] = "check"
             s["moved"] = self.clock()
@@ -459,7 +467,12 @@ class Wards:
             good = good + 1 if self.works(s["ward"]) else 0
             s["good"] = good
             if good >= 3:
-                self.finish(s, "won", "Restarted, and it passed three checks in a row.")
+                self.finish(
+                    s,
+                    "won",
+                    ("Mended" if s["ward"]["kind"] == "site" else "Restarted")
+                    + ", and it passed three checks in a row.",
+                )
                 return
         s["good"] = 0
         no = self.why_not(s)
@@ -468,7 +481,7 @@ class Wards:
             return
         with self.lock:
             s["stage"] = "repair"
-            self.note(s, "It still does not work after the restart")
+            self.note(s, "It still does not work after that")
 
     def finish(self, s, end, why):
         with self.lock:
@@ -480,6 +493,13 @@ class Wards:
             if end == "won":
                 self.fails[s["ward"]["key"]] = 0
                 self.held.pop(s["ward"]["key"], None)
+        try:  # the book of sieges: how each one ended, for the ledger (ledger.py)
+            w = s["ward"]
+            row = dict(t=s["ended"], began=s["born"], ward=w["key"], kind=w["kind"], end=end, tries=s["tries"])
+            with open(self.root / "sieges.jsonl", "a") as f:
+                f.write(json.dumps(row) + "\n")
+        except OSError as e:
+            print("siege not written down:", type(e).__name__, flush=True)
         try:
             self.report(s)
         except Exception as e:

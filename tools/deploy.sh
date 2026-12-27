@@ -10,7 +10,7 @@ host=$1; name=$2; dir=${3:-hero-world}; cd "$(dirname "$0")/.."
 [ -f server.py ] && [ -d heroworld ] || { echo "this is not a whole copy of the game; nothing done"; exit 1; }
 case "$name" in *[!a-z0-9-]*) echo "backup name: small letters, digits and - only"; exit 1;; esac
 # a leading / means the game's own folder only: the code has folders of the same names, such as heroworld/desk
-keep=(/atlas.json /journal.json /coins.jsonl /deeds.jsonl /dreams.jsonl /made.jsonl /discoveries.jsonl /news.json /sweep.json /gauges.json /devbox.json /drills-waiting.jsonl /quests /results /tasks/in /tasks/working /tasks/done /tasks/rejected /tasks/waiting /tasks/redone /tasks/mine /secrets /desk /errands /config.json '/config.json.before-*' /wards.json /sites.md /hooks.py /hero-world.service __pycache__ '*.log' '._*' .DS_Store .ruff_cache .git)
+keep=(/atlas.json /journal.json /coins.jsonl /deeds.jsonl /dreams.jsonl /made.jsonl /discoveries.jsonl /news.json /sweep.json /gauges.json /devbox.json /drills-waiting.jsonl /repairs.jsonl /sieges.jsonl /ledger /quests /results /tasks/in /tasks/working /tasks/done /tasks/rejected /tasks/waiting /tasks/redone /tasks/mine /secrets /desk /errands /config.json '/config.json.before-*' /wards.json /sites.md /hooks.py /hero-world.service __pycache__ '*.log' '._*' .DS_Store .ruff_cache .git)
 far() { ssh -n -o BatchMode=yes "$host" "cd ~/$dir && $1"; }
 state='import json,urllib.request as u; c=json.load(open("config.json")); s=json.load(u.urlopen("http://%s:%s/state" % (c["host"], c["port"]), timeout=8))'
 

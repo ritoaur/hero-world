@@ -594,6 +594,26 @@ class Mind:
         )
         return " ".join(c.split())[:400]
 
+    def pick_mend(self, found, ways):
+        """Which way of mending a page fits what the looks found. Only one of the given words can come out."""
+        sc = {
+            "type": "object",
+            "properties": {"way": {"type": "string", "enum": list(ways)}},
+            "required": ["way"],
+            "additionalProperties": False,
+        }
+        c, _ = self.ask(
+            "A web page of ours on another server fails its check. You are given what was found. Choose the one way of mending it that fits what was found:\n"
+            + "\n".join(f"- {k}: {v}" for k, v in ways.items())
+            + "\nReply as JSON."
+            + self.GUARD,
+            found,
+            30,
+            sc,
+            temp=0.2,
+        )
+        return json.loads(c)["way"]
+
     def search_words(self, question):
         sc = {
             "type": "object",

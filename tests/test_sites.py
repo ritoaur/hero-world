@@ -19,11 +19,11 @@ def text(n, server="harbor"):
     )
 
 
-def world(n=4):
+def world(n=4, gate=None, more=""):
     """Wards with stand-in services, and n pages that fail when their name is in `bad`."""
     w, h, d, t, root = make()
     f = root / "sites.md"
-    f.write_text(text(n))
+    f.write_text(text(n) + more)
     bad = {}
     net = [True]
     s = Sites(
@@ -33,6 +33,7 @@ def world(n=4):
         online=lambda: net[0],
         clock=lambda: t[0],
         pause=lambda x: None,
+        gate=gate,
     )
     return w, h, d, s, bad, net, f
 
@@ -189,7 +190,7 @@ def ours():
 def rules():
     """The owner's own file is understood; a mistake in it leaves the last good rules standing."""
     mine = rules_in((HERE / "sites.example.md").read_text())
-    assert len(mine) == 1 and all(r["server_ip"] for r in mine)
+    assert len(mine) == 2 and all(r["server_ip"] for r in mine) and mine[1]["mend"] == "shop" and "mend" not in mine[0]
     w, h, d, s, bad, net, f = world()
     go(s, 1)
     assert len(s.rules) == 4
@@ -199,6 +200,8 @@ def rules():
         text(2).replace("https://page1", "http://page1"),
         text(2) + "## page0.example\nurl: https://a.b/\nexpect: 200\n",
         text(2).replace("cert_days: 14", ""),
+        text(2) + "mend: Shop one\n",
+        text(2) + "mends_a_day: many\n",
     ):
         f.write_text(wrong)
         s.mtime = None
@@ -241,7 +244,166 @@ def fight():
     assert not h.restarts()
 
 
-T = dict(alarms=alarms, server=server, ours=ours, rules=rules, fight=fight)
+class Far:
+    """Stands in for the gate on another server: every call, and which word really mends the page."""
+
+    def __init__(self, bad, cure="restore", deaf=False):
+        self.bad, self.cure, self.deaf, self.calls = bad, cure, deaf, []
+
+    def __call__(self, who, word, part):
+        self.calls.append((who, word, part))
+        if self.deaf:
+            return False, "The gate did not answer (TimeoutExpired)."
+        if word == self.cure:
+            self.bad.clear()
+        return True, {"check": "shop runs, but its page is not the right one", "logs": "GET / 403 token=abc123"}.get(
+            word, f"did {word}"
+        )
+
+
+class Brain:
+    def __init__(self, say):
+        self.say, self.asked = say, []
+
+    def pick_mend(self, found, ways):
+        self.asked.append((found, dict(ways)))
+        return self.say
+
+
+MEND = "## shop.example\nurl: https://shop.example/\nexpect: 200\nmend: shop\nmends_a_day: 4\n"
+
+
+def broken(gate, brain=None, n=2):
+    """A world whose page shop.example has just failed often enough for its boss to rise."""
+    w, h, d, s, bad, net, f = world(n, gate, MEND)
+    if gate:
+        gate.bad = bad
+    w.brain = brain
+    go(s, 1)
+    bad["shop.example"] = "status 403, expected 200"
+    go(s)
+    assert w.siege and w.siege["ward"]["key"] == "shop.example" and w.siege["boss"] == sites.PAGE
+    return w, h, d, s, bad
+
+
+def mend():
+    """A page whose rule says `mend` is mended through the gate, with its fixed words only; everything else stays looked at."""
+    # without a gate the rule changes nothing
+    w, h, d, s, bad = broken(None)
+    scout(w)
+    assert w.siege["end"] == "retreated" and "nothing is touched" in w.siege["why"]
+    # with one: two looks ask it with words that only read, then one word after the other until the page passes
+    far = Far({})
+    w, h, d, s, bad = broken(far)
+    x = w.siege
+    scout(w)
+    assert [c[1:] for c in far.calls] == [("check", "shop"), ("logs", "shop")] and x["stage"] == "repair", far.calls
+    assert "Its own server says: shop runs" in x["found"]["status"] and "From its log" in x["found"]["logs"]
+    assert (
+        "abc123" not in x["found"]["logs"] and "token=[hidden]" in x["found"]["logs"]
+    )  # a secret in a log is hidden here too
+    for word in ("start", "restart"):
+        assert w.step("repair", "Moss") and x["stage"] == "check" and far.calls[-1] == ("Moss", word, "shop")
+        w.check()
+        assert x["stage"] == "repair" and not x["end"], x
+    assert w.step("repair", "Fern") and far.calls[-1] == ("Fern", "restore", "shop")
+    w.check()
+    assert x["end"] == "won" and x["why"].startswith("Mended") and x["tries"] == 3 and not s.seen["shop.example"]["bad"]
+    assert "asked its server to restore it" in str(x["steps"]) and not h.restarts()
+    row = json.loads((w.root / "sieges.jsonl").read_text().splitlines()[-1])
+    assert row["end"] == "won" and row["tries"] == 3 and row["ward"] == "shop.example" and row["kind"] == "site"
+    assert len((w.root / "repairs.jsonl").read_text().splitlines()) == 3
+    body = report(d)["result"]
+    assert "Repaired: Mended" in body and "asked its server to restart it" in body and "From its log" in body
+    w.leave(x)
+    # the model picks the word: only one that is on offer counts, and its pick is tried first
+    brain = Brain("restore")
+    far = Far({})
+    w, h, d, s, bad = broken(far, brain)
+    scout(w)
+    assert w.step("repair", "Fern") and far.calls[-1] == ("Fern", "restore", "shop")
+    assert list(brain.asked[0][1]) == ["start", "restart", "restore"] and "403" in brain.asked[0][0]
+    w.check()
+    assert w.siege["end"] == "won" and w.siege["tries"] == 1
+    w.leave(w.siege)
+    brain = Brain("rm -rf /")
+    far = Far({})
+    w, h, d, s, bad = broken(far, brain)
+    scout(w)
+    assert w.step("repair", "Fern") and far.calls[-1] == ("Fern", "start", "shop")
+    w.check()
+    assert w.step("repair", "Fern") and list(brain.asked[1][1]) == ["restart", "restore"]
+    w.leave(w.siege)
+    # nothing helps: each word once, then word is sent to you
+    far = Far({}, cure="none")
+    w, h, d, s, bad = broken(far)
+    scout(w)
+    for _ in range(3):
+        assert w.step("repair", "Fern")
+        w.check()
+    x = w.siege
+    assert x["end"] == "retreated" and "Every way of mending it was tried" in x["why"] and w.sent == ["shop.example"]
+    assert [c[1] for c in far.calls[2:]] == ["start", "restart", "restore"] and not w.step("repair", "Fern")
+    w.leave(x)
+    # it stays held until it passes once, and the day's tries are counted: 3 are used, the rule allows 4
+    go(s)
+    assert not w.siege
+    bad.clear()
+    go(s, 1)
+    bad["shop.example"] = "status 500, expected 200"
+    go(s)
+    scout(w)
+    assert w.step("repair", "Fern")
+    w.check()
+    x = w.siege
+    assert x["end"] == "retreated" and "already mended 4 times" in x["why"], x["why"]
+    w.leave(x)
+    # a gate that does not answer is told as it is and stops nothing
+    far = Far({}, deaf=True)
+    w, h, d, s, bad = broken(far)
+    scout(w)
+    assert "The gate did not answer" in w.siege["found"]["status"] and w.siege["stage"] == "repair"
+    assert w.step("repair", "the village bell") and far.calls[-1][0] == "the village bell"
+    w.leave(w.siege)
+    # it came back by itself: nothing is asked of the gate but the two looks
+    far = Far({})
+    w, h, d, s, bad = broken(far)
+    for k in w.todo()[:3]:
+        w.step(k, "Fern")
+    bad.clear()
+    go(s, 1)
+    w.step(w.todo()[0], "Fern")
+    assert w.siege["end"] == "won" and "by itself" in w.siege["why"] and {c[1] for c in far.calls} <= {"check", "logs"}
+    # a whole server down is only looked at, also when one of its pages may be mended
+    far = Far({})
+    w, h, d, s, bad, net, f = world(2, far, MEND)
+    go(s, 1)
+    bad.update({n: "no answer" for n in ("page0.example", "page1.example", "shop.example")})
+    go(s)
+    assert w.siege["boss"] == sites.SERVER
+    scout(w)
+    assert w.siege["end"] == "retreated" and "nothing is touched" in w.siege["why"] and not far.calls
+
+
+def gate():
+    """The command behind the gate: the hero's own, two words more, one line of JSON back; anything else is no answer."""
+    import sys as _sys
+
+    say = lambda out: [_sys.executable, "-c", f"import sys; print('noise'); print({out!r}); sys.stdout.flush()"]
+    g = sites.Gate({"Fern": say('{"ok": true, "say": ["a", "b"]}'), "Moss": say('{"ok": false, "say": "no"}')})
+    assert g("Fern", "check", "shop") == (True, "a\nb") and g("Moss", "check", "shop") == (False, "no")
+    assert g("the village bell", "check", "shop") == (True, "a\nb")  # the first hero's command
+    echo = sites.Gate(
+        {"Fern": [_sys.executable, "-c", "import sys, json; print(json.dumps(dict(ok=True, say=sys.argv[1:])))"]}
+    )
+    assert echo("Fern", "restore", "shop") == (True, "restore\nshop")
+    for out in ("not json", '{"ok": "yes", "say": "x"}', '{"say": "x"}', ""):
+        r = sites.Gate({"Fern": say(out)})("Fern", "check", "shop")
+        assert r[0] is False, (out, r)
+    assert sites.Gate({"Fern": ["/nonexistent/program"]})("Fern", "check", "shop")[0] is False
+
+
+T = dict(alarms=alarms, server=server, ours=ours, rules=rules, fight=fight, mend=mend, gate=gate)
 if __name__ == "__main__":
     for n in sys.argv[1:] or T:
         T[n]()

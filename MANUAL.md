@@ -31,7 +31,8 @@ unnoticed. Whatever reaches beyond the game's own folder is off until you set it
 | `gauges` | off | `{"url": "http://.../api/state"}`: the figures of a traffic dashboard of yours, read by the heroes. See "The gauges". |
 | `drills` | off | `{"database": "postgresql://user@host/name", "passfile": "..."}`: the store of the dev box's drills. The Desk then has a part "Dev box", where you play a drill back and mark it. The tables are in `drills.sql`; it needs `psql`. With `box` as well, drills come up in the game: see "The dev box". |
 | `errands` | `{}` | `{"kinds": {...}, "patience": 45}`: errands that another program on this machine may ask of the heroes, see "Errands from outside". |
-| `wards`, `wards_repair`, `disks`, `ntfy`, `sites`, `practice_boss_hours` | off | Bosses, see there. `disks`: the folders whose free space a report names. |
+| `wards`, `wards_repair`, `disks`, `ntfy`, `sites`, `sites_gate`, `practice_boss_hours` | off | Bosses, see there. `disks`: the folders whose free space a report names. |
+| `ledger` | `{}` | `{"every_minutes": 15}`: a page of what the heroes finished, see "The ledger". |
 | `coins`, `farm`, `tidy`, `growth`, `works`, `eras` | `{}` | The game's own rules; each section below names its keys. |
 | `store`, `arxiv`, `arxiv_live`, `datasets`, `gatekeeper`, `chat_asks_a_day`, `chat_quiet_minutes`, `chat_off`, `big_card`, `news_*`, `sweep`, `sweep_move` | off | Parts that need services of your own, at the end. |
 
@@ -77,7 +78,7 @@ What it will not do, whoever holds the Desk's key:
   always. This goes by names and shapes: a key under a name that tells nothing would be shown to whoever holds the Desk's key, so
   look at the page once after you put a key into `config.json`.
 - **Settings that decide what the game runs, or which folders outside its own it writes to or clears, are "File only"** as delivered:
-  `mind.server`, `mind.args`, `mind.env`, `clips`, `ocr`, `pdf_python`, `desk_dir`, `backup_dir`, `wards`, `wards_repair`, `sites`,
+  `mind.server`, `mind.args`, `mind.env`, `clips`, `ocr`, `pdf_python`, `desk_dir`, `backup_dir`, `wards`, `wards_repair`, `sites`, `sites_gate` (commands), `ledger` (it copies to a server),
   `drills` (its `box` is a command), `arxiv`, `datasets`, `gatekeeper`, `sweep`, `sweep_move`, `news_output`, `news_vault`. Whoever can change those can do on your machine what the game's
   user can. `"desk_settings": "all"` opens them on the Desk; do that only where nobody else can reach the Desk.
 - **`desk_settings` itself and `local_links`** (the Desk's own guard against links that lead inside) are changed in the file only. `"view"` makes the page read-only, restart included.
@@ -602,9 +603,28 @@ The model picks among the steps on offer and writes one guess about the log for 
 **Pages on other servers.** `sites.py` asks for public pages of yours every 5 minutes by the rules in a file like `sites.example.md`
 (`"sites": "sites.md"`), which only you edit; a changed file is read at the next round, and one with a mistake in it leaves the last good rules
 standing (the journal says why). `check_sites.py` decides pass or fail (`python3 heroworld/outside/check_sites.py sites.md` runs it once by hand; needs `dig`).
-Three bad rounds in a row and a boss rises that can only be scouted: nothing is ever changed on another server. Pages that begin to fail
-together are one boss; when all pages of a server fail, the boss is the server. This goes online: to your pages, and to 1.1.1.1 and
-cloudflare.com to see whether this machine itself has a way out. Rounds without one do not count.
+Three bad rounds in a row and a boss rises that can only be scouted: nothing is changed on another server, unless you set up the mending
+below. Pages that begin to fail together are one boss; when all pages of a server fail, the boss is the server. This goes online: to your
+pages, and to 1.1.1.1 and cloudflare.com to see whether this machine itself has a way out. Rounds without one do not count.
+
+**Mending a page on another server.** Off as delivered, and it takes three things of yours to turn on. A page's rule says `mend: name`.
+`"sites_gate": {"Fern": [...], "Moss": [...]}` gives each hero a command: best `ssh` with a key that may run one program on that server
+and nothing else. And that program, the gate, is yours: it gets two words, one of `check`, `logs`, `start`, `restart`, `restore` and the
+name, does what you wrote for them, and answers with one line of JSON, `{"ok": true, "say": "..."}`. `sites.example.md` says what each word
+is meant to do. Then a fight over that one page goes on after the scouting: two of the looks also ask the gate (`check`, `logs`, words that
+only read), the model picks the mending word that fits what was found (only one of the three can come out, and each is tried once at most
+in a fight), the game checks the page again, and three good checks in a row win. `mends_a_day` in the rule (6 if it is not there) bounds the
+tries in 24 hours; they are listed in `repairs.jsonl` with the restarts. Several pages failing at once, or a whole server, are only
+looked at. The game sends nothing but those words, so what the heroes can do on your server is exactly what your gate lets them.
+
+**The ledger.** `"ledger": {"every_minutes": 15}` writes a page of what the heroes really finished into the folder `ledger`
+(`index.html`, and `ledger.json` with every entry), from the game's own books: buildings, great works and inventions by the names the game
+made up; news reels, work from the Desk, gauge readings, sweeps and tidying as an entry with its time; and each fight that was won by
+a repair as "Beat an outage" (`sieges.jsonl` lists how every fight ended). It never shows a text from the Desk, the name of a document,
+of a service or of a page of yours, or what a reel said. `"source"` adds a link at the bottom. With `"to": "user@host:folder"` the two
+files are also copied there with `rsync` over `ssh`, into `folder/good` always and into `folder/www` only while the page at `"url"` shows
+the ledger. So a page you broke on purpose stays broken until it is mended, and `good` is what the gate's `restore` should put back.
+Nothing else is sent and nothing there is removed.
 `practice_boss_hours`: how often well-equipped, rested heroes fight a practice boss, which touches nothing (0 = never).
 
 ## Tying activities to something real
@@ -714,6 +734,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 | `drills.py` | One drill at the dev box: the moves, the questions to the model, the rows that are kept |
 | `errands.py` | Errands from outside: the asks in the folder `errands`, the offer on a hero's turn |
 | `gauges.py` | The gauges: a traffic dashboard's figures, read in six areas |
+| `ledger.py` | The ledger: a page for anyone to read of what the heroes really finished |
 | `news.py` | The daily news quests |
 | `sites.py` | Watches public pages of yours on other servers, by the rules in a file like sites.example.md (only you edit it) |
 | `studio.py` | The news studio |
