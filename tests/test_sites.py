@@ -403,7 +403,22 @@ def gate():
     assert sites.Gate({"Fern": ["/nonexistent/program"]})("Fern", "check", "shop")[0] is False
 
 
-T = dict(alarms=alarms, server=server, ours=ours, rules=rules, fight=fight, mend=mend, gate=gate)
+def down():
+    """Long after a fight the game asks whether a page still fails: yes, no, or not looked at yet."""
+    w, h, d, s, bad, net, f = world()
+    s.load()
+    assert s.down(["page1.example"]) is None and w.down("page1.example", "site", ["page1.example"]) is None
+    assert s.down(["gone.example"]) is False  # no longer watched: nothing to wait for
+    bad["page1.example"] = "status 500"
+    go(s, 1)
+    assert s.down(["page1.example"]) is True and s.down(["page0.example", "page1.example"]) is True
+    assert s.down(["page0.example"]) is False
+    del bad["page1.example"]
+    go(s, 1)
+    assert w.down("page1.example", "site", ["page1.example"]) is False
+
+
+T = dict(alarms=alarms, server=server, ours=ours, rules=rules, fight=fight, mend=mend, gate=gate, down=down)
 if __name__ == "__main__":
     for n in sys.argv[1:] or T:
         T[n]()

@@ -192,6 +192,11 @@ main {
   box-shadow: 0 0 0 2px rgba(14,23,20,.8);
   color: var(--paper);
   pointer-events: none;
+  transition: opacity .4s;
+}
+
+.frame.fight .plate {
+  opacity: 0;
 }
 
 .plate.moss {
@@ -912,6 +917,10 @@ ol,ul {
     background: #0e1714;
   }
 
+  .frame.fight .plate {
+    opacity: 1;
+  }
+
   .plate.moss {
     flex-direction: row;
     text-align: left;
@@ -970,7 +979,7 @@ body {
 }
 
 @media(prefers-reduced-motion:reduce) {
-  body {
+  body, .plate {
     transition: none;
   }
 }

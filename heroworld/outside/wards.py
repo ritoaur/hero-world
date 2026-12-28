@@ -220,6 +220,17 @@ class Wards:
             return self.sites.passes(w)
         return self.state(w)[0] == "running" and self.answers(w)
 
+    def down(self, key, kind="", pages=()):
+        """For the game, long after a fight: True while it still fails, False once a look found it working (or it is no
+        longer watched), None before the first look since the start."""
+        if kind == "site":
+            return self.sites.down(pages) if self.sites else False
+        if not any(w["key"] == key for w in self.wards):
+            return False
+        if key not in self.fails:
+            return None
+        return self.fails[key] > 0 or key in self.held
+
     # The game asks for our lock while it holds its own, so nothing here may call out (the Desk, ntfy, a command) while holding `lock`.
     def look(self):
         """One round over everything. Opens a siege for what has failed often enough."""

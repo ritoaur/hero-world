@@ -3230,3 +3230,48 @@ function colourBack(c, u) {
   }
   c.globalAlpha = 1
 }
+
+/* ---- what a boss leaves of a building: cracks and fallen stones, then soot and a hole, then a heap of rubble ---- */
+THING.cracks = (c, X, Y, w, h, v) => {
+  const n = v.n, k = v.level;
+  for (let i = 0; i < 2 + k; i++) {
+    let x = X + 4 + rnd(n, i, 6) * (w - 8) | 0;
+    const y = Y + 2 + rnd(n, i, 7) * h * .3 | 0, len = 7 + rnd(n, i, 8) * h * .45 | 0;
+    for (let j = 0; j < len; j++) {
+      R(c, x, y + j, 1, 1, "#1f1512");
+      j % 5 === 3 && R(c, x + 1, y + j, 2, 1, "#1f1512");
+      if (rnd(n, i * 31 + j, 9) < .45)
+        x += rnd(n, i * 31 + j, 10) < .5 ? -1 : 1
+    }
+  }
+  for (let i = 0; i < 2 + k * 2; i++)
+    R(c, X + 1 + rnd(n, i, 11) * (w - 5) | 0, Y + h - 2 + rnd(n, i, 12) * 4 | 0, 3, 2, i % 2 ? "#7b7672" : "#8d8782");
+  if (k > 1) {
+    for (let i = 0; i < 4; i++) {
+      const x = X + 2 + rnd(n, i, 13) * (w - 10) | 0, y = Y + 1 + rnd(n, i, 14) * (h - 12) | 0;
+      R(c, x, y, 6, 5, "rgba(20,14,12,.4)");
+      R(c, x + 1, y - 1, 4, 7, "rgba(20,14,12,.28)")
+    }
+    R(c, X + w / 2 - 4 | 0, Y + h * .3 | 0, 8, 6, "#1c1412");
+    R(c, X + w / 2 - 2 | 0, Y + h * .3 - 2 | 0, 5, 2, "#1c1412")
+  }
+};
+THING.rubble = (c, X, Y, w, h, n) => {
+  R(c, X + 1, Y + h - 3, w - 2, 5, "rgba(15,35,25,.35)");
+  [[2, 15, 5], [w - 8, 10, 6]].forEach(([a, up, wd]) => {  // what is left of two walls
+    R(c, X + a, Y + h - up - 1, wd, up, "#6f6a66");
+    R(c, X + a, Y + h - up - 1, wd, 2, "#96908a");
+    R(c, X + a + 1, Y + h - up + 4, 1, 5, "#1f1512")
+  });
+  for (let i = 0; i < 3; i++) {  // broken beams
+    const x = X + 5 + rnd(n, i, 4) * (w - 18) | 0, y = Y + h - 7 - rnd(n, i, 5) * h * .25 | 0;
+    for (let j = 0; j < 9; j++)
+      R(c, x + j, y + (i % 2 ? j >> 1 : -(j >> 1)), 2, 2, j % 4 ? "#5b3d26" : "#74513a")
+  }
+  for (let i = 0; i < Math.round(w * h / 34); i++) {  // the heap, highest in the middle
+    const a = rnd(n, i, 1), s = 3 + (rnd(n, i, 3) * 4 | 0), x = X + 3 + a * (w - 9) | 0,
+          y = Y + h - 3 - rnd(n, i, 2) * (1 - Math.abs(a - .5) * 1.7) * h * .45 | 0;
+    R(c, x, y, s, s - 1, ["#7b7672", "#8d8782", "#5f5a57", "#96705a"][i % 4]);
+    R(c, x, y, s, 1, "#aaa49e")
+  }
+};

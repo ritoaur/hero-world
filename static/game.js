@@ -95,10 +95,14 @@ THING.shade = (c, X, Y, w, h, k) => {
 };
 /* ---- what the heroes changed: picked-over places, buildings, bridges ---- */
 const BARE = (k, g) => "TPONK".includes(k) ? (g ? "2" : "1") : "RrM".includes(k) ? "3" : "4";
+/* what a boss broke: BROKEN is what is broken now, MENDED what stood up again a moment ago, both in a screen's own tiles */
+let BROKEN = [], MENDED = [];
 function change() {
   const V = S.village;
   if (!V)
     return;
+  const W = Object.fromEntries(S.wreck || []), was = BROKEN;
+  BROKEN = [];
   const C = {}, M = {}, put = (x, y, k) => {
     const cx = Math.floor(x / SW), cy = Math.floor(y / SH);
     (C[cx + "," + cy] = C[cx + "," + cy] || {})[(x - cx * SW) + "," + (y - cy * SH)] = k
@@ -119,8 +123,9 @@ function change() {
       for (let i = 0; i < w; i++)
         for (let j = 0; j < h; j++)
           put(x + i, y + j, "X");
-      const at = b.area.join(), X0 = b.area[0] * SW, Y0 = b.area[1] * SH;
-      (M[at] = M[at] || []).push([
+      const at = b.area.join(), X0 = b.area[0] * SW, Y0 = b.area[1] * SH, bad = W[b.n] || 0;
+      bad && BROKEN.push({n: b.n, level: bad, at, x: x - X0, y: y - Y0, w, h});
+      (M[at] = M[at] || []).push(bad > 2 ? ["rubble", x - X0, y - Y0, w, h, b.n] : [
         b.kind.includes("cottage") ? "cottage" : b.kind.replaceAll(" ", ""), x - X0, y - Y0, w, h,
         b.kind.includes("cottage") ? {
           moss: b.kind.startsWith("Moss"),
@@ -131,7 +136,8 @@ function change() {
                                      (n => ({paintings: n, tablets: n}))(
                                          (S.era && S.era.homes.find(e => e.area.join() === at) || {}).paintings) :
                                      0
-      ])
+      ]);
+      bad && bad < 3 && M[at].push(["cracks", x - X0, y - Y0, w, h, {n: b.n, level: bad}])
     }
     (b.cells || []).forEach(([x, y]) => put(x, y, "b"))
   });
@@ -147,7 +153,7 @@ function change() {
         const v = U.heroes[b.kind.split("'")[0]].home;
         v.length && M["0,0"].push(["fittings", ...b.plot, v])
       }
-      if (b.kind === "garden" && U.seeds.length)
+      if (b.kind === "garden" && U.seeds.length && !(W[b.n] > 2))
         M["0,0"].push(["seeds", ...b.plot, U.seeds])
     })
   }
@@ -216,6 +222,8 @@ function change() {
     s.made = M[k];
     s.base = s.mini = null
   }
+  const t = Date.now() / 1000 + off;
+  MENDED = MENDED.filter(q => t - q.t < 4).concat(was.filter(q => !BROKEN.some(b => b.n === q.n)).map(q => ({...q, t})))
 }
 
 /* the news studio is no part of the map: a place far outside it, with the two seats at the camp's computer as its door */
@@ -284,6 +292,39 @@ function scrolled(now) {
   const a = now - SCW.at, k = a < BREW ? "brew" : a < BREW + CROSS ? "cross" : "work";
   SCW.bw = a >= BREW + (still ? 0 : CROSS / 2);
   return { k, a, items: q.items }
+}
+
+/* ---- the boss on the home screen: it stands at the ruins, and for each strike it runs to a building and back ---- */
+const BOSS_HOME = [80, 318], RUN_OUT = 1.6, RUN_STAY = .5, RUN_BACK = 1.8;
+let RAID_NEXT = null, RAID_LAST = null,
+    BOSS_AT = [...BOSS_HOME, 0];  // a raid: [number of the building, when the strike lands]
+function bossAt(b, t) {           // [x, y, is it running] of its top left corner
+  if (still)
+    return [...BOSS_HOME, 0];
+  const spot = r => {
+    const q = (S.village ? S.village.built : []).find(x => x.n === r[0] && x.plot && !x.area[0] && !x.area[1]);
+    return q && [(q.plot[0] + q.plot[2] / 2) * T - 24, (q.plot[1] + q.plot[3]) * T - 18]
+  }, ease = p => p * p * (3 - 2 * p), hx = BOSS_HOME[0] + Math.sin((t - b.t) * .8) * 9, hy = BOSS_HOME[1];
+  let to = null, p = 0;
+  if (RAID_LAST && t < RAID_LAST[1] + RUN_STAY + RUN_BACK && (to = spot(RAID_LAST)))
+    p = t < RAID_LAST[1] + RUN_STAY ? 1 : 1 - ease((t - RAID_LAST[1] - RUN_STAY) / RUN_BACK);
+  else if (RAID_NEXT && t > RAID_NEXT[1] - RUN_OUT && (to = spot(RAID_NEXT)))
+    p = ease(Math.min(1, (t - RAID_NEXT[1] + RUN_OUT) / RUN_OUT));
+  if (!to)
+    return [hx | 0, hy, 0];
+  const run = p > 0 && p < 1, slam = RAID_LAST && to && t >= RAID_LAST[1] && t < RAID_LAST[1] + .2 ? 4 : 0;
+  return [
+    hx + (to[0] - hx) * p | 0, hy + (to[1] - hy) * p - (run ? Math.abs(Math.sin(p * 9.4)) * 5 : 0) + slam | 0, run
+  ]
+}
+function smoke(g, q, t) {  // from a building that was struck twice, and thinner from one in rubble
+  const thin = q.level > 2;
+  for (let i = 0; i < (thin ? 3 : 6); i++) {
+    const p = (t * .3 + rnd(q.n, i, 15)) % 1, s = 3 + p * 5 | 0;
+    R(g, (q.x + q.w * (.25 + .5 * rnd(q.n, i, 16))) * T + Math.sin(p * 6 + i) * 6 * p | 0,
+      (q.y + q.h * .45) * T - p * 34 | 0, s, s,
+      `rgba(${thin ? "150,146,142" : "58,54,56"},${(.6 * (1 - p)).toFixed(2)})`)
+  }
 }
 
 /* ---- each frame ---- */
@@ -512,9 +553,23 @@ function scene(s, P, now) {  // draws one whole screen into buf
       const p = P[n], k = l.slice(0, i).filter(o => S.heroes[o].home === S.heroes[n].home).length;
       within(g, n, k, (p.x + .5) * T | 0, (p.y + .6) * T | 0, S.heroes[n].doing, (t * 3 | 0) % 2)
     });
+  // what a boss broke smokes; what stands again glitters for a moment
+  BROKEN.forEach(q => q.at === cx + "," + cy && q.level > 1 && smoke(g, q, still ? 0 : t));
+  MENDED.forEach(q => {
+    const a = t - q.t;
+    if (still || q.at !== cx + "," + cy || a < 0 || a > 3.5)
+      return;
+    for (let i = 0; i < 6 + q.w * q.h; i++) {
+      const p = (a * .6 + rnd(q.n, i, 20)) % 1;
+      R(g, (q.x + rnd(q.n, i, 21) * q.w) * T | 0, (q.y + q.h - p * q.h * 1.3) * T | 0, 3, 3,
+        `rgba(255,226,130,${((1 - p) * (1 - a / 3.5)).toFixed(2)})`)
+    }
+  });
   if (home && S.boss) {
-    const b = S.boss, X = 80, Y = 318, f = still ? 0 : (Math.sin(t * 3) + 1) / 2, gone = b.over === "won",
-          hit = here.some(n => S.heroes[n].doing === "fighting") && (t * 6 | 0) % 3 === 0;
+    const b = S.boss, at = b.over ? BOSS_AT : bossAt(b, t), [X, Y, run] = at, gone = b.over === "won",
+          f = still ? 0 : (Math.sin(t * (run ? 14 : 3)) + 1) / 2,
+          hit = !run && here.some(n => S.heroes[n].doing === "fighting") && (t * 6 | 0) % 3 === 0;
+    BOSS_AT = at;  // where it fell is where the sparks rise
     if (!b.over)
       (S.era ? lookOf(S.era.n).foe : FOE)[b.look](g, X + (hit && !still ? (t * 20 | 0) % 2 * 2 - 1 : 0), Y, f, hit);
     else
@@ -526,6 +581,15 @@ function scene(s, P, now) {  // draws one whole screen into buf
     if (b.weak && !b.over) {
       R(g, X + 22, Y + 26, 4, 4, (t * 4 | 0) % 2 ? "#fff" : "#ff5a3c")
     }
+    const hurt = RAID_LAST && !still && BROKEN.find(q => q.n === RAID_LAST[0] && q.at === "0,0"),
+          a = hurt ? t - RAID_LAST[1] : 9;
+    if (a >= 0 && a < .9)  // the strike has just landed: stones fly
+      for (let i = 0; i < 14; i++) {
+        const w = rnd(hurt.n, i, 22) * 6.28, v = 22 + rnd(hurt.n, i, 23) * 40;
+        R(g, (hurt.x + hurt.w / 2) * T + Math.cos(w) * v * a | 0,
+          (hurt.y + hurt.h * .6) * T - Math.abs(Math.sin(w)) * v * a + 70 * a * a | 0, 3, 3,
+          `rgba(${i % 2 ? "150,142,134" : "96,70,50"},${(1 - a / .9).toFixed(2)})`)
+      }
   }
   // Pip, the lantern moth: near Fern, or at the desk while working
   if (S.pip ? home : here.includes("Fern")) {
@@ -632,6 +696,8 @@ function frame() {
   $("a-Fern").textContent = land(a.s).name;
   $("a-Moss").textContent = land(b.s).name;
   $("a-Moss").hidden = one;
+  // a boss stands at the ruins, in the corner under Fern's plate: the plates step aside while the home screen is on view
+  cv.parentNode.classList.toggle("fight", !!S.boss && [a.s, b.s].some(s => !s[0] && !s[1]));
   const age = (land(a.s).era || 0) === (land(b.s).era || 0) ? land(a.s).era || 0 : 0;
   if (age !== AGE) {
     AGE = age;
@@ -911,7 +977,14 @@ function words() {
   stores();
   gauges();
   practice();
-  const F = S.boss;
+  const F = S.boss, raid = F && !F.over ? F.raid : RAID_NEXT;
+  if (!F) {
+    RAID_NEXT = RAID_LAST = null;
+    BOSS_AT = [...BOSS_HOME, 0]
+  } else if (JSON.stringify(raid) !== JSON.stringify(RAID_NEXT)) {
+    RAID_LAST = RAID_NEXT;  // a new one is planned, so the last one has landed
+    RAID_NEXT = raid
+  }
   $("boss").hidden = !F;
   if (F) {
     $("boss-name").textContent = F.name[0].toUpperCase() + F.name.slice(1) + (F.practice ? " (practice)" : "");

@@ -380,6 +380,110 @@ def hide():
     assert redact("ERROR disk full at /var/lib") == "ERROR disk full at /var/lib"
 
 
+def put(g, kind, plot):
+    """A building on the home screen, as the heroes would have built it."""
+    b = g.new_thing(kind, (0, 0), "Fern")
+    b["plot"] = plot
+    g.built.append(b)
+    return b
+
+
+def raid():
+    """A real boss breaks buildings, nearest to the ruins first; a win or a working service lets them stand again."""
+    w, h, d, t, _ = make()
+    root = Path(tempfile.mkdtemp())
+    shutil.copy(ROOT / "practice.json", root)
+    g = Game(root, Script(), Script(), speed=1, seed=4, desk=d, wards=w)
+    far, kiln, home, store, bench, tower = (
+        put(g, "forge", [13, 8, 2, 2]),
+        put(g, "kiln", [8, 15, 2, 2]),
+        put(g, "Fern's cottage", [5, 15, 3, 3]),
+        put(g, "storehouse", [2, 13, 3, 3]),
+        put(g, "workbench", [8, 13, 2, 1]),
+        put(g, "light tower", [12, 1, 2, 3]),
+    )
+    put(g, "garden", [6, 16, 3, 2])
+    away = g.new_thing("kiln", (2, 1), "Moss")
+    away["plot"] = [86, 40, 2, 2]
+    g.built.append(away)
+    assert [b["kind"] for b in g.raid_targets()] == ["kiln", "storehouse", "workbench", "forge", "light tower"]
+    ink = next(x for x in WARDS if x["key"] == "dokuwiki")
+    s = dict(ward=ink, end=None)
+    f = g.foe = dict(name=ink["boss"], practice=False, big=False, over=None, raid=None, t=time.time(), look=0, hp=100)
+
+    def strike():
+        f["raid"]["t"] = 0  # its time has come
+        g.raid_look(f, s)
+
+    g.raid_plan(f, "first")
+    assert f["raid"]["n"] == kiln["n"] and 7 < f["raid"]["t"] - time.time() <= 8
+    g.raid_look(f, s)
+    assert not g.wreck  # not before its time
+    strike()
+    assert g.wreck_state() == [[kiln["n"], 1]] and g.feed[-1]["text"] == "cracked the walls of the kiln"
+    assert g.feed[-1]["kind"] == "note" and not any(
+        "kiln" in e for e in g.events
+    )  # a sight, nothing the heroes must act on
+    assert 11 < f["raid"]["t"] - time.time() <= 12 and g.boss_state()["raid"][0] == kiln["n"]
+    strike()
+    strike()
+    assert g.wreck[str(kiln["n"])]["level"] == 3 and "in rubble" in g.feed[-1]["text"]
+    assert f["raid"]["n"] == store["n"]  # in rubble: on to the next
+    for _ in range(9):
+        f["raid"] and strike()
+    assert f["raid"] is None  # three buildings, then it has had enough
+    assert g.wreck_state() == sorted([b["n"], 3] for b in (kiln, store, bench))
+    assert all(str(b["n"]) not in g.wreck for b in (far, home, tower, away))
+    st = json.dumps(g.state())
+    assert "dokuwiki" not in st and g.state()["wreck"] == g.wreck_state() and g.state()["boss"]["raid"] is None
+    f["big"] = True  # one that harms more gets further
+    g.raid_plan(f, "every")
+    assert f["raid"]["n"] == far["n"] and 7 < f["raid"]["t"] - time.time() <= 8
+    s["end"] = "retreated"
+    f["raid"]["t"] = 0
+    g.raid_look(f, s)
+    assert str(far["n"]) not in g.wreck  # the fight is over: nothing more is struck
+    g.foe = None
+    # after a retreat it stays as long as the service fails, over a restart as well
+    g.keep_journal()
+    assert "dokuwiki" in (root / "journal.json").read_text()
+    g2 = Game(root, Script(), Script(), speed=1, seed=4, desk=d, wards=w)
+    assert g2.wreck == g.wreck and g2.wreck_state() == g.wreck_state()
+    g.wreck_look()
+    assert len(g.wreck) == 3  # no look at the service yet: no verdict
+    h.st["dokuwiki"] = "off"
+    rounds(w, 1)
+    g.wreck_t = 0
+    g.wreck_look()
+    assert len(g.wreck) == 3
+    g.wreck_t = time.time()
+    h.st["dokuwiki"] = "up"
+    rounds(w, 1)
+    g.wreck_look()
+    assert len(g.wreck) == 3  # asked only now and then
+    g.wreck_t = 0
+    g.wreck_look()
+    assert not g.wreck and g.feed[-1]["text"] == "What was broken stands again: the kiln, the storehouse, the workbench"
+    assert json.loads((root / "journal.json").read_text())["world"]["wreck"] == {}
+    # a service that is no longer watched holds nothing down; one broken record in the file is left out
+    g.wreck = {"7": dict(level=2, t=1.0, ward=dict(key="gone", kind="unit", pages=[]))}
+    g.wreck_t = 0
+    g.wreck_look()
+    assert not g.wreck
+    (root / "journal.json").write_text(
+        json.dumps(
+            dict(
+                entries=[],
+                shelf={},
+                world=dict(
+                    wreck={"3": dict(level=9, ward=dict(key="x")), "4": 5, "5": dict(level=1, ward=dict(key="x"))}
+                ),
+            )
+        )
+    )
+    assert list(Game(root, Script(), Script(), speed=1, seed=4, desk=d, wards=w).wreck) == ["5"]
+
+
 def play(real=True, gear=True, late=False, asleep=False):
     w, h, d, t, _ = make()
     root = Path(tempfile.mkdtemp())
@@ -405,6 +509,7 @@ def play(real=True, gear=True, late=False, asleep=False):
         wards=w,
         practice_hours=0 if real else 0.01,
     )
+    kiln = put(g, "kiln", [8, 15, 2, 2])
     if gear:
         for k in ("stone sword", "wooden shield"):
             x = g.new_thing(k, (0, 0), "Fern")
@@ -429,6 +534,9 @@ def play(real=True, gear=True, late=False, asleep=False):
         assert "pihole" not in s and "restart" not in s and "docker" not in s
         if b and (not seen or seen[-1] != b["hp"]):
             seen.append(b["hp"])
+        assert not b or b["t"] <= time.time()
+        assert not b or b["raid"] is None or (real and b["raid"][0] == kiln["n"])
+        assert real or not g.wreck  # a practice boss breaks nothing
         if asleep:
             t[0] += 5
             w.bell()
@@ -452,6 +560,10 @@ def play(real=True, gear=True, late=False, asleep=False):
     assert any("trophy" in k for k in g.shelf)
     assert json.loads((root / "journal.json").read_text())["world"]["slain"] == g.slain
     assert (len(h.restarts()) == 1) if real else not h.restarts()
+    struck = [f["text"] for f in g.feed if "kiln" in f["text"]]
+    print("  the kiln:", struck)
+    assert not g.wreck and g.state()["wreck"] == []  # won: what it broke stands again
+    assert not struck or (real and struck[-1] == "What was broken stands again: the kiln")
 
 
 T = dict(
@@ -462,6 +574,7 @@ T = dict(
     never=never,
     bell=bell,
     hide=hide,
+    raid=raid,
     fight=play,
     bare=lambda: play(gear=False),
     practice=lambda: play(real=False),

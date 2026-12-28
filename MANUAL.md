@@ -600,6 +600,15 @@ the "village bell" does each step after 150 s. To stop a service for longer, jus
 A fight that needs you can send a push message: `"ntfy": "http://127.0.0.1:8090/my-topic"`, the address of an ntfy topic. Empty = none.
 The model picks among the steps on offer and writes one guess about the log for the report. It never sees or writes a command.
 
+**What a boss breaks.** While a real boss stands it raids the village: every 12 s (8 s for a boss that harms more than one service) it
+runs from the ruins to a building on the home screen, the nearest first, and strikes it: cracked walls, then smoke, then rubble, then on
+to the next; three buildings at most, five for the bigger boss. So a short outage costs a few cracks and a long one leaves ruins. The
+heroes' cottages and the garden are spared, and practice bosses break nothing. This is a sight and a record, not a rule: the buildings
+keep working, nothing is asked of the heroes, and no repair is slowed by it. The record is kept in `journal.json` (`world.wreck`: the
+building's number, how bad, when, and from which fight). Today a win lets everything from that fight stand again, and what a boss broke
+before it got away stands again once that service works; `wreck_lift` in `heroworld/game/boss.py` is the one place where rebuilding by
+hand would start. The watch page gets only numbers (`wreck`, and the boss's `raid`), never the name of a service.
+
 **Pages on other servers.** `sites.py` asks for public pages of yours every 5 minutes by the rules in a file like `sites.example.md`
 (`"sites": "sites.md"`), which only you edit; a changed file is read at the next round, and one with a mistake in it leaves the last good rules
 standing (the journal says why). `check_sites.py` decides pass or fail (`python3 heroworld/outside/check_sites.py sites.md` runs it once by hand; needs `dig`).

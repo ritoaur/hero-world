@@ -577,7 +577,11 @@ class Game(Wild, Boss, Night, Reel):
             t = f.with_suffix(".tmp")
             t.write_text(
                 json.dumps(
-                    dict(entries=self.journal, shelf=self.shelf, world=dict(self.wild_saved(), slain=self.slain)),
+                    dict(
+                        entries=self.journal,
+                        shelf=self.shelf,
+                        world=dict(self.wild_saved(), slain=self.slain, wreck=self.wreck),
+                    ),
                     indent=1,
                     ensure_ascii=False,
                 )
@@ -718,6 +722,7 @@ class Game(Wild, Boss, Night, Reel):
             self.sweep_look()
             self.gauges_look()
             self.box_look()
+            self.wreck_look()
             self.errands_look(may_run() and self.has_time())
             self.shop_look()
             self.tidy_look()
@@ -935,6 +940,7 @@ class Game(Wild, Boss, Night, Reel):
                 devbox=self.box_state(),
                 news=self.news_state(),
                 boss=self.boss_state(),
+                wreck=self.wreck_state(),
                 slain=self.slain,
                 camps=[dict(c, cold=c["until"] <= time.time()) for c in self.camps.values()],
                 known=sorted(self.known),

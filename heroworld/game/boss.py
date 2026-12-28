@@ -1,5 +1,10 @@
 """Boss fights. A real one is a siege from wards.py: every blow that counts is a real step there, and the boss falls only when the
-service works again. Practice bosses touch nothing. Gear decides how a fight feels, never whether a real repair is done."""
+service works again. Practice bosses touch nothing. Gear decides how a fight feels, never whether a real repair is done.
+
+While a real boss stands it raids the village: every few seconds it breaks away from the ruins and strikes a building on the
+home screen, the nearest first. Each strike is written down in `wreck` (which building, how badly, from which fight) and kept
+over a restart. A win lifts what that fight broke; after a retreat it stays until the service works again. Nothing here slows
+a repair or asks anything of the heroes: the buildings keep working, only their look changes."""
 
 import time
 
@@ -25,6 +30,14 @@ SAID = {
 HIT = {"": 3, "stone sword": 7, "metal sword": 13}
 COVER = {"": 0, "wooden shield": 0.35, "metal shield": 0.6}
 PRACTICE = ("the Straw Golem", "the Old Scarecrow", "the Moss Troll")
+RUBBLE = 3  # how bad a building can get: 1 cracked, 2 smoking, 3 in rubble
+RAID = dict(
+    first=8, every=12, most=3
+)  # seconds until the first strike and between strikes; buildings one boss gets through
+RAID_BIG = dict(first=6, every=8, most=5)  # a boss that harms more than one service
+STRUCK = ("cracked the walls of the {}", "set the {} smoking", "left the {} in rubble")
+SPOT = (6, 20)  # the ruins on the home screen, in tiles
+SPARED = ("cottage", "garden")  # nobody's home is struck, and a field has no walls to break
 
 
 class Boss:
@@ -33,6 +46,15 @@ class Boss:
     def boss_setup(self, saved, wards=None, practice_hours=0):
         self.wards, self.foe, self.practice_hours, self.trained = wards, None, practice_hours, time.time()
         self.slain = saved.get("slain", 0)
+        self.wreck, self.wreck_t = {}, 0
+        for n, e in (saved.get("wreck") or {}).items():  # {"number of the building": level, t, ward}
+            if (
+                isinstance(e, dict)
+                and e.get("level") in range(1, RUBBLE + 1)
+                and isinstance(e.get("ward"), dict)
+                and isinstance(e["ward"].get("key"), str)
+            ):
+                self.wreck[str(n)] = dict(level=e["level"], t=float(e.get("t") or 0), ward=e["ward"])
 
     def alarm(self):
         return bool(self.wards and self.wards.siege)
@@ -149,6 +171,74 @@ class Boss:
         self.spend(h, (2 + hurt) * (0.75 if self.second(h) == "trophy hall" else 1), 1)
         self.tell(h, f"struck {f['name']}" + (" and took a blow" if back else ""))
 
+    # --- raids: what a boss breaks, and when it stands again -----------------------------------
+    def raid_targets(self):
+        """What a boss can reach: the buildings on the home screen, the nearest to the ruins first."""
+        near = lambda b: (
+            (b["plot"][0] + b["plot"][2] / 2 - SPOT[0]) ** 2 + (b["plot"][1] + b["plot"][3] / 2 - SPOT[1]) ** 2,
+            b["n"],
+        )
+        return sorted(
+            (
+                b
+                for b in self.built
+                if b.get("plot") and tuple(b["area"]) == (0, 0) and not any(k in b["kind"] for k in SPARED)
+            ),
+            key=near,
+        )
+
+    def raid_plan(self, f, wait):
+        """Which building it goes for next and when the strike lands. None: nothing left that it may break."""
+        k = RAID_BIG if f["big"] else RAID
+        b = next(
+            (b for b in self.raid_targets()[: k["most"]] if self.wreck.get(str(b["n"]), {}).get("level", 0) < RUBBLE),
+            None,
+        )
+        f["raid"] = b and dict(n=b["n"], kind=b["kind"], t=time.time() + k[wait] / self.speed)
+
+    def raid_look(self, f, s):
+        """Called all through a real fight: when its time has come, the strike lands."""
+        with self.cond:
+            r = f["raid"]
+            if not r or f["over"] or s["end"] or time.time() < r["t"]:
+                return
+            w = s["ward"]
+            e = self.wreck.setdefault(str(r["n"]), dict(level=0))
+            e.update(
+                level=min(RUBBLE, e["level"] + 1),
+                t=time.time(),
+                ward=dict(key=w["key"], kind=w["kind"], pages=list(w.get("pages", ()))),
+            )
+            self.raid_plan(f, "every")
+        self.tell(f["name"][0].upper() + f["name"][1:], STRUCK[e["level"] - 1].format(r["kind"]), "note")
+
+    def wreck_lift(self, which):
+        """Those buildings stand again. Today that happens by itself; rebuilding by hand would start from here."""
+        with self.cond:
+            up = [n for n, e in self.wreck.items() if which(e)]
+            kinds = [b["kind"] for b in self.built if str(b.get("n")) in up]
+            for n in up:
+                del self.wreck[n]
+        if up:
+            self.tell(
+                "Village bell",
+                "What was broken stands again" + (": the " + ", the ".join(dict.fromkeys(kinds)) if kinds else ""),
+                "note",
+            )
+            self.keep_journal()
+
+    def wreck_look(self):
+        """Called again and again: what a boss broke before it got away stands again once that service works."""
+        if not self.wreck or self.foe or time.time() - self.wreck_t < 30 / self.speed:
+            return
+        self.wreck_t = time.time()
+        down = lambda e: self.wards.down(**e["ward"]) if self.wards else False
+        self.wreck_lift(lambda e: down(e) is False)
+
+    def wreck_state(self):
+        """For the watch page: the number of each broken building and how bad it is. No names of services."""
+        return sorted([int(n), e["level"]] for n, e in self.wreck.items())
+
     def fight(self, practice=False):
         """From the alarm to the end. A quest that arrives meanwhile waits."""
         s = None if practice else self.wards.siege
@@ -170,7 +260,10 @@ class Boss:
                 taken=set(),
                 look=sum(map(ord, n)) % 4,
                 t=time.time(),
+                raid=None,
             )
+            if not practice:
+                self.raid_plan(self.foe, "first")
             for h in self.h:
                 self.h[h].update(say="", think="", doing="thinking")
             self.phase = "boss"
@@ -199,6 +292,8 @@ class Boss:
             elif s["end"]:
                 over = s["end"]
                 break
+            else:
+                self.raid_look(f, s)
         else:
             return
         with self.cond:
@@ -207,6 +302,10 @@ class Boss:
             self.trained = time.time()
             if over == "won":
                 self.things.add(SHELF, dict(kind=f"{n.removeprefix('the ')} trophy"))
+        if over == "won" and not practice:
+            self.wreck_lift(
+                lambda e: e["ward"]["key"] == s["ward"]["key"]
+            )  # the realm is safe: what it broke stands again
         self.tell(
             "Village bell",
             f"{n[0].upper() + n[1:]} "
@@ -261,5 +360,7 @@ class Boss:
             look=f["look"],
             hp=self.boss_hp(),
             over=f["over"],
+            t=f["t"],  # when it rose, and its next strike: the number of a building and when it lands
+            raid=f["raid"] and [f["raid"]["n"], f["raid"]["t"]],
             weak=not f["practice"] and bool(self.wards.siege) and self.wards.siege["stage"] != "scout",
         )

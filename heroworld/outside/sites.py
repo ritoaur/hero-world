@@ -257,6 +257,14 @@ class Sites:
             bad = [n for n in there if self.seen[n]["bad"]]
             return ("broken" if bad or not there else "running"), f"{len(bad)} of {len(there)} pages fail their rule."
 
+    def down(self, pages):
+        """True while one of these pages fails its rule, False when all that are still watched pass, None before they were looked at."""
+        with self.lock:
+            mine = [self.seen[n] for n in pages if n in self.seen]
+            if not mine:
+                return None if any(r["name"] in pages for r in self.rules) else False
+            return any(v.get("bad") for v in mine)
+
     def see(self, k, w, who=""):
         at_gate = lambda word, title: (
             f"\n{title}: {redact(self.gate(who, word, w['mend'])[1])[:3000]}" if self.mends(w) else ""
