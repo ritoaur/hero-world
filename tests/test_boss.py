@@ -451,11 +451,15 @@ def raid():
     assert g2.wreck == g.wreck and g2.wreck_state() == g.wreck_state()
     g.wreck_look()
     assert len(g.wreck) == 3  # no look at the service yet: no verdict
+    assert not w.ailing(60)
     h.st["dokuwiki"] = "off"
     rounds(w, 1)
     g.wreck_t = 0
     g.wreck_look()
     assert len(g.wreck) == 3
+    assert w.ailing(60)  # down since a moment ago
+    t[0] += 100
+    assert not w.ailing(60) and w.ailing(1000)
     g.wreck_t = time.time()
     h.st["dokuwiki"] = "up"
     rounds(w, 1)
@@ -463,6 +467,7 @@ def raid():
     assert len(g.wreck) == 3  # asked only now and then
     g.wreck_t = 0
     g.wreck_look()
+    assert not w.ailing(1000)
     assert not g.wreck and g.feed[-1]["text"] == "What was broken stands again: the kiln, the storehouse, the workbench"
     assert json.loads((root / "journal.json").read_text())["world"]["wreck"] == {}
     # a service that is no longer watched holds nothing down; one broken record in the file is left out
@@ -482,6 +487,29 @@ def raid():
         )
     )
     assert list(Game(root, Script(), Script(), speed=1, seed=4, desk=d, wards=w).wreck) == ["5"]
+
+
+def aside():
+    """A boss calls the heroes away from a news reel: whoever sat in the studio says so, the other does not."""
+    w, h, d, t, _ = make()
+    root = Path(tempfile.mkdtemp())
+    shutil.copy(ROOT / "practice.json", root)
+    w.pause = lambda s: time.sleep(0.01)
+    g = Game(root, Script(), Script(), speed=600, seed=4, desk=d, wards=w)
+    h.st["gitlab"] = "off"  # one that is only looked at
+    rounds(w)
+    assert w.siege and g.alarm()
+    g.h["Fern"]["set"] = True
+    x = threading.Thread(target=g.fight, daemon=True)
+    x.start()
+    t0 = time.time()
+    while not g.foe and time.time() - t0 < 5:
+        time.sleep(0.01)
+    said = [(f["who"], f["kind"]) for f in g.feed if f["text"] == "sets the reel work aside"]
+    assert said == [("Fern", "note")] and not any("reel work" in e for e in g.events), g.feed
+    scout(w)
+    x.join(20)
+    assert not x.is_alive() and g.foe is None and not g.alarm()
 
 
 def play(real=True, gear=True, late=False, asleep=False):
@@ -575,6 +603,7 @@ T = dict(
     bell=bell,
     hide=hide,
     raid=raid,
+    aside=aside,
     fight=play,
     bare=lambda: play(gear=False),
     practice=lambda: play(real=False),

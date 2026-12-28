@@ -26,6 +26,7 @@ STAGE = {
     "judge": "Judging the reel",
     "posting": "Putting the reel on the Desk",
 }
+WAITS = "The reel waits: something is down"
 KEEP, AGAIN = "keep", "try again"
 FITS = {
     "supported": None,
@@ -33,6 +34,8 @@ FITS = {
     "contradicts the article": "contradicts the article",
 }
 ROOM = 7500 << 20  # what a picture needs on the card, measured with some air
+HOLD = 3600  # no reel is begun while something watched is down, for this long at most: what you stop on purpose must not stop the news
+SPARED = 2  # so often a reel that broke during an outage is made again without that counting against its story
 
 
 def digest(p):
@@ -661,14 +664,34 @@ class Paper(Studio):
             self.news_stage("choose", menu=menu, picks={}, round=1)
             self.tell("Village bell", f"The news is in: {len(menu)} stories to choose from at the camp", "note")
         elif s == "making":
-            if self.alarm():
-                return
+            if not c.get("run") and self.news_wait(c) or self.alarm():
+                return  # a run that is on its way goes on by itself; it is looked after again when the fight is over
             self.news_make(c)
         elif s == "posting":
             self.news_post(c)
 
+    def news_held(self):
+        """Something that is watched is down: a fight is on, or a service or page has been failing for less than HOLD."""
+        return self.alarm() or bool(self.wards and self.wards.ailing(HOLD))
+
+    def news_wait(self, c):
+        """Before a reel is begun. True: not now, the realm is in trouble. Says so once, and once more when the reel is picked up."""
+        held = self.news_held()
+        if held != bool(c.get("held")):
+            with self.cond:
+                c["held"] = held
+                self.news_keep()
+            self.tell(
+                "Village bell",
+                "Something in the realm is down. The reel waits until that is over"
+                if held
+                else "The reel is picked up again",
+                "note",
+            )
+        return held
+
     def news_make(self, c):
-        ok = False
+        ok = hurt = False
         if not c.get("run") and self.prepped[0] != (
             c["id"],
             c["tries"],
@@ -689,6 +712,7 @@ class Paper(Studio):
                     c.update(run=run, tries=c["tries"] + 1, made=time.time())
                     self.news_keep()
             while not self.stop:
+                hurt = hurt or self.news_held()
                 st = self.press.status(c["run"])
                 if st in ("completed", "failed") or time.time() - c["made"] > 2700:
                     ok = st == "completed" and self.press.film(c["run"]).is_file()
@@ -717,6 +741,15 @@ class Paper(Studio):
         if words:
             self.news_stage("check", lines=words, checks={}, verdicts={})
             self.tell("Village bell", "A new reel is ready. Its words want checking in the library", "win")
+        elif hurt and c.get("spared", 0) < SPARED:
+            with self.cond:  # it broke while the realm was in trouble: that try does not count against the story
+                c.update(run=None, tries=c["tries"] - 1, spared=c.get("spared", 0) + 1)
+                self.news_keep()
+            self.tell(
+                "Village bell",
+                "The reel did not come out while the realm was in trouble. It is made again once all is well",
+                "note",
+            )
         elif c["tries"] < 2:
             with self.cond:
                 c.update(run=None, broke=True)
@@ -782,7 +815,7 @@ class Paper(Studio):
         return dict(
             done=self.paper["done"] if self.paper["day"] == d else 0,
             of=self.a_day,
-            stage=STAGE[c["stage"]] if c else None,
+            stage=(WAITS if c["stage"] == "making" and c.get("held") else STAGE[c["stage"]]) if c else None,
             title=c and (c.get("story") or {}).get("title"),
             showing=dict(self.showing),
             set=self.studio_state(),

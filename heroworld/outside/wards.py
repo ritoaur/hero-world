@@ -121,6 +121,7 @@ class Wards:
         ) = root, brain, desk, list(wards), run, ntfy, repairs, disks, clock, pause
         self.fails = {}
         self.held = {}
+        self.since = {}  # when each one that fails now began to fail
         self.siege = None
         self.lock = threading.RLock()
         self.busy = threading.Lock()
@@ -231,6 +232,13 @@ class Wards:
             return None
         return self.fails[key] > 0 or key in self.held
 
+    def ailing(self, within):
+        """For the game: is something that is watched down now, and for less than `within` seconds? Older trouble does not count:
+        what was stopped on purpose for days must not hold anything else up for good."""
+        now = self.clock()
+        mine = [t for k, t in list(self.since.items()) if any(w["key"] == k for w in self.wards)]
+        return any(now - t < within for t in mine + (self.sites.ailing() if self.sites else []))
+
     # The game asks for our lock while it holds its own, so nothing here may call out (the Desk, ntfy, a command) while holding `lock`.
     def look(self):
         """One round over everything. Opens a siege for what has failed often enough."""
@@ -245,8 +253,10 @@ class Wards:
             if st == "running" and self.answers(w):
                 self.fails[k] = 0
                 self.held.pop(k, None)
+                self.since.pop(k, None)
                 continue
             self.fails[k] = self.fails.get(k, 0) + 1
+            self.since.setdefault(k, self.clock())
             if self.fails[k] >= FAILS:
                 bad.append((w, st))
         self.mass = sum(self.fails.get(w["key"], 0) > 0 for w in self.wards) >= MASS
@@ -504,6 +514,7 @@ class Wards:
             if end == "won":
                 self.fails[s["ward"]["key"]] = 0
                 self.held.pop(s["ward"]["key"], None)
+                self.since.pop(s["ward"]["key"], None)
         try:  # the book of sieges: how each one ended, for the ledger (ledger.py)
             w = s["ward"]
             row = dict(t=s["ended"], began=s["born"], ward=w["key"], kind=w["kind"], end=end, tries=s["tries"])

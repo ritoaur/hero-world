@@ -18,7 +18,7 @@ state='import json,urllib.request as u; c=json.load(open("config.json")); s=json
 changed=$(far "git status --porcelain | grep -vE ' (atlas|config)\.json$| hooks\.py$|^\?\? tasks/$' || true")
 [ -z "$changed" ] || { echo "the live folder has changes that are not in git; nothing done:"; echo "$changed"; exit 1; }
 for i in $(seq 240); do
-  now=$(far "python3 -c '$state; n=(json.load(open(\"news.json\"))[\"cur\"] or {}).get(\"stage\"); print(\"calm\" if s[\"phase\"]==\"roam\" and not s.get(\"boss\") and n in (None,\"check\",\"judge\",\"choose\") else \"busy\")'" 2>/dev/null || true)
+  now=$(far "python3 -c '$state; c=json.load(open(\"news.json\"))[\"cur\"] or {}; n=None if c.get(\"held\") else c.get(\"stage\"); print(\"calm\" if s[\"phase\"]==\"roam\" and not s.get(\"boss\") and n in (None,\"check\",\"judge\",\"choose\") else \"busy\")'" 2>/dev/null || true)
   [ "$now" = calm ] && break; [ "$i" = 1 ] && echo "waiting for a calm moment"; sleep 10
 done
 [ "$now" = calm ] || { echo "never calm; nothing done"; exit 1; }

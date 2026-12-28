@@ -155,7 +155,9 @@ class Sites:
                 if not x:
                     continue
                 v = self.seen.setdefault(r["name"], dict(fails=0, past=deque(maxlen=12)))
-                v.update(bad=x[0], got=x[1], at=now, fails=v["fails"] + 1 if x[0] else 0)
+                v.update(
+                    bad=x[0], got=x[1], at=now, fails=v["fails"] + 1 if x[0] else 0, since=self.began(v, x[0], now)
+                )
                 v["past"].append((now, x[0], x[1]))
                 if not x[0]:
                     self.held -= {r["name"], self.of(r)}
@@ -216,7 +218,9 @@ class Sites:
             for r, x in zip(rules, out):
                 if x:
                     v = self.seen.setdefault(r["name"], dict(fails=0, past=deque(maxlen=12)))
-                    v.update(bad=x[0], got=x[1], at=now, fails=v["fails"] + 1 if x[0] else 0)
+                    v.update(
+                        bad=x[0], got=x[1], at=now, fails=v["fails"] + 1 if x[0] else 0, since=self.began(v, x[0], now)
+                    )
                     v["past"].append((now, x[0], x[1]))
         return bool(rules) and all(x and not x[0] for x in out)
 
@@ -256,6 +260,17 @@ class Sites:
             there = [n for n in w["pages"] if n in self.seen]
             bad = [n for n in there if self.seen[n]["bad"]]
             return ("broken" if bad or not there else "running"), f"{len(bad)} of {len(there)} pages fail their rule."
+
+    @staticmethod
+    def began(v, bad, now):
+        """When a page that fails began to fail; None for one that passes."""
+        return (v.get("since") or now) if bad else None
+
+    def ailing(self):
+        """When each page that fails its rule now began to fail."""
+        with self.lock:
+            names = {r["name"] for r in self.rules}
+            return [v["since"] for n, v in self.seen.items() if n in names and v.get("bad") and v.get("since")]
 
     def down(self, pages):
         """True while one of these pages fails its rule, False when all that are still watched pass, None before they were looked at."""

@@ -264,9 +264,14 @@ class Boss:
             )
             if not practice:
                 self.raid_plan(self.foe, "first")
+            aside = [
+                h for h in self.h if self.h[h].get("set")
+            ]  # at work on a news reel: it waits, and they come back to it
             for h in self.h:
                 self.h[h].update(say="", think="", doing="thinking")
             self.phase = "boss"
+        for h in aside:
+            self.tell(h, "sets the reel work aside", "note")
         self.tell(
             "Village bell",
             f"{n[0].upper() + n[1:]} has risen at the {AT}!" + (" A practice fight" if practice else " To arms!"),

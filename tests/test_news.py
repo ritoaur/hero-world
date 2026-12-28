@@ -311,6 +311,94 @@ def trouble():
     assert g.reels and set(p.calls) == {"collect", "prepare", "make"}
 
 
+class Watch:
+    """Stands in for the watch over services and pages: `age` = for how long something has been down, None = all is well."""
+
+    siege, age, script = None, None, None
+
+    def ailing(self, within):
+        if self.script:
+            return self.script.pop(0)
+        return self.age is not None and self.age < within
+
+
+def hold():
+    """While something watched is down no reel is begun, and it is picked up after; a run that broke meanwhile does not count."""
+    bell = lambda g: [
+        f["text"] for f in g.feed if any(k in f["text"] for k in ("reel waits", "picked up", "in trouble"))
+    ]
+    g, r, p, c = make()
+    w = g.wards = Watch()
+    upto(g, "making")
+    w.age = 10
+    g.news_tick()
+    g.news_tick()
+    cur = g.paper["cur"]
+    assert cur["stage"] == "making" and not cur.get("run") and p.n == 0 and c.log == [] and "prepare" not in p.calls
+    assert bell(g) == ["Something in the realm is down. The reel waits until that is over"]  # said once
+    assert g.news_state()["stage"] == news.WAITS and json.loads((r / "news.json").read_text())["cur"]["held"] is True
+    assert g.feed[-1]["kind"] == "note" and not any(
+        "reel waits" in e for e in g.events
+    )  # nothing the heroes must act on
+    w.age = None
+    g.news_tick()
+    assert g.paper["cur"]["stage"] == "check" and p.n == 1 and c.log == ["up", "down"]
+    assert bell(g)[1] == "The reel is picked up again" and not g.paper["cur"]["held"]
+    # what has been down for longer than HOLD holds nothing: a service stopped on purpose does not stop the news
+    g, r, p, c = make()
+    w = g.wards = Watch()
+    w.age = news.HOLD + 1
+    upto(g, "making")
+    g.news_tick()
+    assert g.paper["cur"]["stage"] == "check" and not bell(g)
+    # a fight that is on holds it as well
+    g, r, p, c = make()
+    w = g.wards = Watch()
+    upto(g, "making")
+    w.siege = dict(end=None)
+    g.news_tick()
+    assert p.n == 0 and g.news_state()["stage"] == news.WAITS
+    w.siege = None
+    g.news_tick()
+    assert g.paper["cur"]["stage"] == "check"
+    # a run that broke while something was down is made again and does not count; only so often
+    g, r, p, c = make()
+    w = g.wards = Watch()
+    upto(g, "making")
+    p.fail = 1
+    w.script = [False, True]  # all well when it is begun, trouble while it is made
+    g.news_tick()
+    cur = g.paper["cur"]
+    assert (
+        cur["stage"] == "making"
+        and cur["tries"] == 0
+        and cur["spared"] == 1
+        and not cur.get("run")
+        and not cur.get("broke")
+    )
+    assert "while the realm was in trouble" in bell(g)[-1] and c.log == ["up", "down"]
+    w.age = 10
+    g.news_tick()
+    assert p.n == 1 and g.news_state()["stage"] == news.WAITS  # and it waits for the end of the trouble
+    w.age = None
+    g.news_tick()
+    cur = g.paper["cur"]
+    assert cur["stage"] == "check" and cur["tries"] == 1 and p.n == 2 and c.log == ["up", "down"] * 2
+    assert p.calls.count("prepare") == 1  # the same story, prepared once
+    g, r, p, c = make()
+    w = g.wards = Watch()
+    upto(g, "making")
+    p.fail = 9
+    for i in range(news.SPARED + 1):
+        w.script = [False, True]
+        g.news_tick()
+    cur = g.paper["cur"]
+    assert cur and cur["spared"] == news.SPARED and cur["tries"] == 1 and cur["broke"]  # the third time counts
+    w.script = [False, True]
+    g.news_tick()
+    assert g.paper["cur"] is None and p.n == news.SPARED + 2
+
+
 def looks():
     o = Path(tempfile.mkdtemp())
     r = "2026-12-23-000001"
@@ -508,6 +596,7 @@ T = dict(
     day=day,
     split=split,
     trouble=trouble,
+    hold=hold,
     looks=looks,
     prepare=prepare,
     walls=walls,

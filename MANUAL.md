@@ -877,6 +877,13 @@ Settings in `config.json`: `news_a_day` (0 turns it off), `news_gap_hours`, `new
 Room on `big_card` is measured first. If the pictures do not fit beside the chat model, the gatekeeper's `/gk/card` takes it off and puts it back when the reel is done, or when this program stops for any reason.
 State: `news.json`. It is safe to restart in the middle of a reel.
 
+**Reels and outages.** With the watch over services or pages on (see "Bosses"), a reel is not begun while something watched is down:
+during a fight, and after it for as long as the service or page still fails, for at most an hour per outage (`HOLD` in `news.py`; what
+you stop on purpose for longer does not stop the news). The feed says that the reel waits and when it is picked up again. Heroes at work in
+the studio set it aside when a boss rises and sit down again afterwards; picking, checking and judging wait in the same way. A run the
+pipeline is already making is not stopped, it goes on by itself. If it breaks while something is down, that try does not count against
+the story (twice at most, `SPARED`), and the same story is made again once all is well.
+
 **What your pipeline has to offer**, at `news_url`, all as JSON:
 
 | request | what the game expects |

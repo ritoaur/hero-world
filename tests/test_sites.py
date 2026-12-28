@@ -412,10 +412,14 @@ def down():
     bad["page1.example"] = "status 500"
     go(s, 1)
     assert s.down(["page1.example"]) is True and s.down(["page0.example", "page1.example"]) is True
+    assert w.ailing(60) and len(s.ailing()) == 1
+    w.pause(100)  # the clock goes on: long trouble no longer counts as fresh
+    go(s, 1)
+    assert not w.ailing(60) and w.ailing(1000)
     assert s.down(["page0.example"]) is False
     del bad["page1.example"]
     go(s, 1)
-    assert w.down("page1.example", "site", ["page1.example"]) is False
+    assert w.down("page1.example", "site", ["page1.example"]) is False and not w.ailing(1000) and not s.ailing()
 
 
 T = dict(alarms=alarms, server=server, ours=ours, rules=rules, fight=fight, mend=mend, gate=gate, down=down)
