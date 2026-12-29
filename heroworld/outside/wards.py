@@ -2,9 +2,10 @@
 a fight): scout, repair if that is allowed, check, report. The commands are all written here; neither the heroes, the model nor a log can add or change one.
 
 Nothing is ever restarted unless config.json says "wards_repair": true. Even then never: anything not marked `repair`, anything that was stopped by hand, anything when several services fail at once,
-anything after 2 tries in one siege or 3 in a day. Pages on other servers (sites.py) are looked at and reported, and touched only where you set up a gate for one. "wards": "" in config.json turns it all off."""
+anything whose check asks an address this machine does not have at that moment (the network link is down: the service is not what is broken, and one restarted
+without its address can stay deaf after the link is back), anything after 2 tries in one siege or 3 in a day. Pages on other servers (sites.py) are looked at and reported, and touched only where you set up a gate for one. "wards": "" in config.json turns it all off."""
 
-import json, re, shutil, subprocess, threading, time, urllib.error, urllib.request
+import errno, ipaddress, json, re, shutil, socket, subprocess, threading, time, urllib.error, urllib.parse, urllib.request
 from collections import deque
 
 NEEDS = {
@@ -68,6 +69,23 @@ LONG = re.compile(
     r"\b(?:eyJ[\w.-]{20,}|sk-[\w-]{12,}|gh[pousr]_\w{20,}|glpat-[\w-]{12,}|[A-Fa-f0-9]{40,}|[A-Za-z0-9+/]{48,}={0,2})"
 )
 URLPW = re.compile(r"(://[^\s:/@]+:)[^\s@/]+@")
+AWAY = "The address its check asks is not on this machine right now. That points at the network link, not at the service, so nothing was restarted."
+
+
+def has_address(host):
+    """Is this address one of this machine's own right now? None where that cannot be told: a name, not an address."""
+    try:
+        a = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    if a.is_loopback or a.is_unspecified:
+        return True
+    try:  # an address can be bound only while the machine has it; nothing is sent
+        with socket.socket(socket.AF_INET6 if a.version == 6 else socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind((str(a), 0))
+        return True
+    except OSError as e:
+        return False if e.errno == errno.EADDRNOTAVAIL else None
 
 
 def redact(t):
@@ -106,7 +124,10 @@ class Wards:
         disks=("/",),
         clock=time.time,
         pause=time.sleep,
+        own=has_address,
     ):
+        self.own = own
+        self.away = set()  # those left alone because their address was gone; they get a new look once it is back
         (
             self.root,
             self.brain,
@@ -216,6 +237,13 @@ class Wards:
             return ok and bool(re.search(r"^\d+\.\d+\.\d+\.\d+$", t, re.M))
         return self.state(w)[0] in ("running", "starting")
 
+    def here(self, w):
+        """False while the address this one's check asks is not on this machine: the network link is down, or the address
+        was taken away. Then the service is not what is broken. None where that cannot be told."""
+        c = w.get("check") or ["state"]
+        host = c[2] if c[0] == "dns" else urllib.parse.urlsplit(c[1]).hostname if c[0] == "http" else None
+        return self.own(host) if host else None
+
     def works(self, w):
         if w["kind"] == "site":
             return self.sites.passes(w)
@@ -254,9 +282,15 @@ class Wards:
                 self.fails[k] = 0
                 self.held.pop(k, None)
                 self.since.pop(k, None)
+                self.away.discard(k)
                 continue
             self.fails[k] = self.fails.get(k, 0) + 1
             self.since.setdefault(k, self.clock())
+            if k in self.away and self.here(w) is not False:
+                self.away.discard(k)
+                self.held.pop(
+                    k, None
+                )  # its address is back and it still fails: now it is the service, so a new siege may open
             if self.fails[k] >= FAILS:
                 bad.append((w, st))
         self.mass = sum(self.fails.get(w["key"], 0) > 0 for w in self.wards) >= MASS
@@ -349,7 +383,8 @@ class Wards:
 
     def see_status(self, w):
         st, line = self.state(w)
-        return f"{line} It {'answers' if self.answers(w) else 'does not answer'} its check."
+        gone = " The address that check asks is not on this machine right now." if self.here(w) is False else ""
+        return f"{line} It {'answers' if self.answers(w) else 'does not answer'} its check.{gone}"
 
     def see_logs(self, w):
         ok, t = self.run(
@@ -408,6 +443,8 @@ class Wards:
         st, _ = self.state(w)
         if w["kind"] == "site":
             return self.sites.why_not(w, s.get("tried", ()), self.past)
+        if self.here(w) is False:
+            return AWAY
         if not self.repairs:
             return "Restarts are switched off, so it was only looked at."
         if not w["repair"]:
@@ -511,6 +548,8 @@ class Wards:
             s["end"], s["why"] = end, why
             s["ended"] = self.clock()
             self.note(s, why)
+            if why.endswith(AWAY):
+                self.away.add(s["ward"]["key"])
             if end == "won":
                 self.fails[s["ward"]["key"]] = 0
                 self.held.pop(s["ward"]["key"], None)

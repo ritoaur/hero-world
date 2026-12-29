@@ -594,7 +594,8 @@ depends on it. Every fight leaves a private report on the Desk, with anything th
 **Nothing is restarted unless you say so twice:** `"wards_repair": true` in `config.json`, and `"repair": true` on that service in your file.
 Only then is the heroes' blow a real `docker restart` or `systemctl --user restart`, and the boss falls when three checks in a row are good.
 Even then never: what was stopped by hand, anything when 4 or more services fail at once, a web server marked `"nginx": true` whose own
-`nginx -t` fails, and anything after 2 tries per fight or 3 per day. Restarts are listed in `repairs.jsonl`. If the heroes are busy or asleep,
+`nginx -t` fails, a service whose check asks an address this machine does not have at that moment (the network link is down; restarted
+then, it could stay deaf once the link is back; it gets a new look when the address returns), and anything after 2 tries per fight or 3 per day. Restarts are listed in `repairs.jsonl`. If the heroes are busy or asleep,
 the "village bell" does each step after 150 s. To stop a service for longer, just stop it: it is reported once and left alone.
 
 A fight that needs you can send a push message: `"ntfy": "http://127.0.0.1:8090/my-topic"`, the address of an ntfy topic. Empty = none.

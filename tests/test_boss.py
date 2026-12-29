@@ -267,6 +267,80 @@ def never():
     assert not any(c[0] not in ("docker", "systemctl", "dig", "journalctl") for c in h.cmds)
 
 
+def away():
+    """The address a check asks is gone from the machine (the network link is down): the service is left alone."""
+    lan = [
+        ward("pihole", "Gravemaw", "container", ["dns", "pi.hole", "192.0.2.2"], True, True),
+        ward("dash", "the Storm Crow", "unit", ["http", "http://192.0.2.2:8787/"], True),
+        ward("pages", "the Paper Wraith", "unit", ["http", "http://localhost:8280/"], True),
+    ]
+    gone = set()
+    w, h, d, t, _ = make(wards=lan, own=lambda a: None if a == "localhost" else a not in gone)
+    assert [w.here(x) for x in lan] == [True, True, None]
+    # the link drops: the address is gone, the name service cannot be asked there
+    gone.add("192.0.2.2")
+    h.st["pihole"] = "deaf"
+    rounds(w)
+    s = w.siege
+    scout(w)
+    assert s["end"] == "retreated" and s["why"] == wards.AWAY and not h.restarts() and w.sent == ["pihole"], s
+    assert "not on this machine" in s["found"]["status"] and "network link" in report(d)["result"]
+    w.leave()
+    rounds(w, 6)
+    assert w.siege is None and not h.restarts()  # nothing new while the address stays away
+    # the link is back and it still does not answer: now it is the service, and a hero may mend it
+    gone.clear()
+    w.look()
+    s = w.siege
+    assert s and s["ward"]["key"] == "pihole" and "pihole" not in w.away
+    scout(w)
+    assert w.todo() == ["repair"] and w.step("repair", "Moss") and h.restarts() == [["docker", "restart", "pihole"]]
+    w.check()
+    assert s["end"] == "won"
+    # the link is back and it answers by itself: nothing is touched, and nothing is remembered
+    w, h, d, t, _ = make(wards=lan, own=lambda a: None if a == "localhost" else a not in gone)
+    gone.add("192.0.2.2")
+    h.st["pihole"] = "deaf"
+    rounds(w)
+    scout(w)
+    assert w.siege["end"] == "retreated" and w.away == {"pihole"}
+    w.leave()
+    gone.clear()
+    h.st["pihole"] = "up"
+    rounds(w, 4)
+    assert w.siege is None and not w.away and not h.restarts()
+    # the address goes while the heroes stand ready to restart: still nothing is restarted
+    w, h, d, t, _ = make(wards=lan, own=lambda a: None if a == "localhost" else a not in gone)
+    h.st["dash.service"] = "deaf"
+    rounds(w)
+    scout(w)
+    assert w.todo() == ["repair"]
+    gone.add("192.0.2.2")
+    w.step("repair", "Fern")
+    assert w.siege["end"] == "retreated" and w.siege["why"] == wards.AWAY and not h.restarts()
+    # it goes after a restart that did not help: said with the rest, and looked at anew once it is back
+    gone.clear()
+    w, h, d, t, _ = make(wards=lan, own=lambda a: None if a == "localhost" else a not in gone)
+    h.st["pihole"], h.fix["pihole"] = "deaf", False
+    rounds(w)
+    scout(w)
+    w.step("repair", "Fern")
+    gone.add("192.0.2.2")
+    w.check()
+    assert w.siege["end"] == "retreated" and w.siege["why"].endswith(wards.AWAY) and len(h.restarts()) == 1
+    assert w.away == {"pihole"}
+    # a check by name, or on this machine's own loop, is as before; and the real question to the machine sends nothing
+    gone.clear()
+    w, h, d, t, _ = make(wards=lan, own=lambda a: None if a == "localhost" else a not in gone)
+    h.st["pages.service"] = "deaf"
+    rounds(w)
+    scout(w)
+    assert w.todo() == ["repair"]
+    assert wards.has_address("127.0.0.1") is True and wards.has_address("::1") is True
+    assert wards.has_address("pi.hole") is None and wards.has_address("") is None
+    assert wards.has_address("192.0.2.2") is not True  # an address kept for examples: no machine has it
+
+
 def file():
     """The list of services: the example is good, and a mistake is named instead of guessed at."""
     here = ROOT
@@ -600,6 +674,7 @@ T = dict(
     clumsy=clumsy,
     repairs=repairs,
     never=never,
+    away=away,
     bell=bell,
     hide=hide,
     raid=raid,
