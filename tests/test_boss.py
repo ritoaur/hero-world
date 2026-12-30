@@ -1,6 +1,6 @@
 """Bosses against stand-in services: nothing real is looked at or restarted.   python3 tests/test_boss.py [group ...]"""
 
-from root import ROOT  # first: the way to the game's code
+from root import ROOT, patience  # first: the way to the game's code
 import json, shutil, sys, tempfile, threading, time
 from pathlib import Path
 from heroworld.outside import wards
@@ -734,6 +734,11 @@ def play(real=True, gear=True, late=False, asleep=False):
     time.sleep(0.3)
     g.stop = True
     g.touch()
+    # a turn may still be running: a hero at the last step of a repair has taken the kiln off the list of what is broken
+    # and not yet said so. Wait for the turns to end before the feed is held against that list
+    end = time.time() + 5 * patience()
+    for x in ts:
+        x.join(max(0, end - time.time()))
     assert g.slain, (seen, w.siege, g.phase)
     print(
         "  retreats",

@@ -784,9 +784,14 @@ def ocr():
     )
     t = out.read_text()
     body = t.split("-->\n\n", 1)[1]
-    assert not getattr(g.brain, "asked", 0) and sorted(set(eye.asked)) == list(
-        range(47)
-    )  # the heroes' own model marked up nothing
+    # the heroes' own model marked up nothing. This check failed twice on a very busy machine with nothing to show for
+    # it, so it says what it saw: how often that model was asked, which pages the reader was not asked for or asked
+    # for beyond the 47, and the last lines of the feed
+    assert not getattr(g.brain, "asked", 0) and sorted(set(eye.asked)) == list(range(47)), (
+        getattr(g.brain, "asked", 0),
+        sorted(set(range(47)) ^ set(eye.asked)),
+        [f["text"] for f in list(g.feed)[-6:]],
+    )
     assert (
         "42 of 47 pages agree" in t
         and "1 have more words than the PDF's text" in t
