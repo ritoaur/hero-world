@@ -608,7 +608,8 @@ const disc4 = (c, x, y, a, b) => {
   R(c, x - 2, y - 2, 4, 4, b)
 };
 
-/* ---- a building site: q = what the state tells, X Y the corner of its plot, f its drawing when it is finished, p from 0 to 1 ---- */
+/* ---- a building site: q = what the state tells, X Y the corner of its plot, f its drawing when it is finished, p from 0 to 1.
+   f.tall: how many dots it stands above its plot, where that is more than 20 (a tower) ---- */
 function rising(c, q, X, Y, p, f, t) {
   const w = q.plot[2] * T, h = q.plot[3] * T, s = Math.min(4, p * 5 | 0), k = p >= 1 ? 1 : p * 5 - s, A = "#c9a86a",
         B = "#9a7a45", post = (x, y, n) => {
@@ -646,7 +647,7 @@ function rising(c, q, X, Y, p, f, t) {
     R(c, X + w, Y, 1, h, "#f7f1e1");
     return
   }
-  const H = h + 20, n = Math.max(2, w / T);
+  const H = h + (f.tall || 20), n = Math.max(2, w / T);
   if (s === 1) {
     const y = (h + 4) * k | 0;
     for (let i = 0; i <= n; i++)
@@ -3234,6 +3235,8 @@ function colourBack(c, u) {
 /* ---- what a boss leaves of a building: cracks and fallen stones, then soot and a hole, then a heap of rubble ---- */
 THING.cracks = (c, X, Y, w, h, v) => {
   const n = v.n, k = v.level;
+  if (v.body)  // a building narrower than its plot: where its walls are
+    [X, w] = [X + v.body[0], v.body[1]];
   for (let i = 0; i < 2 + k; i++) {
     let x = X + 4 + rnd(n, i, 6) * (w - 8) | 0;
     const y = Y + 2 + rnd(n, i, 7) * h * .3 | 0, len = 7 + rnd(n, i, 8) * h * .45 | 0;

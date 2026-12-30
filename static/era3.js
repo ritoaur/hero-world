@@ -164,6 +164,24 @@ Object.assign(THING, {
     })
   }
 });
+/* the bell in its tower; it swings while the news is rung out */
+function bell3(g, X, Y, t, ring) {
+  const d = ring && t ? Math.round(Math.sin(t * 7) * 4) : 0;
+  R(g, X + 30, Y - 28, 4, 3, OAK.beam);
+  R(g, X + 28 + d, Y - 25, 8, 8, OAK.gold);
+  R(g, X + 27 + d, Y - 18, 10, 2, "#b98a2c");
+  R(g, X + 29 + d, Y - 25, 2, 7, "#f6d77a");
+  R(g, X + 31 + d * 2, Y - 16, 2, 3, OAK.iron)
+}
+/* the bell tower is taller and narrower than its plot: a building site and a boss's cracks go by tall and body. top
+   draws it without its shadow, with the bell when a time is given: for the part above the plot, which is drawn once
+   more after everyone who stands behind it */
+THING.belltower.tall = 56;
+THING.belltower.body = [20, 26];
+THING.belltower.top = (c, X, Y, t, ring) => {
+  piece3(c, "belltower", X, Y);
+  t === undefined || bell3(c, X, Y, t, ring)
+};
 /* the mill pond the bridge spans: a stream comes in from the left and leaves on the right, reeds on the banks */
 function pond3(c, X, Y) {
   const q = pen(c, X, Y);
@@ -517,14 +535,8 @@ function live3(g, e, ox, oy, t, built, ring) {
       smoke(X + 11, Y - 22, 5, .55);
     if (b.kind === "timber house")
       smoke(X + 53, Y - 21, 3, .4);
-    if (b.kind === "bell tower") {
-      const d = ring && t ? Math.round(Math.sin(t * 7) * 4) : 0;
-      R(g, X + 30, Y - 28, 4, 3, OAK.beam);
-      R(g, X + 28 + d, Y - 25, 8, 8, OAK.gold);
-      R(g, X + 27 + d, Y - 18, 10, 2, "#b98a2c");
-      R(g, X + 29 + d, Y - 25, 2, 7, "#f6d77a");
-      R(g, X + 31 + d * 2, Y - 16, 2, 3, OAK.iron)
-    }
+    if (b.kind === "bell tower")
+      bell3(g, X, Y, t, ring)
   });
   if (e.stones > 10) {
     const X = (e.circle[0] - ox) * T, Y = (e.circle[1] - oy) * T;

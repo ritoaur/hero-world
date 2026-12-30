@@ -137,7 +137,9 @@ function change() {
                                          (S.era && S.era.homes.find(e => e.area.join() === at) || {}).paintings) :
                                      0
       ]);
-      bad && bad < 3 && M[at].push(["cracks", x - X0, y - Y0, w, h, {n: b.n, level: bad}])
+      bad && bad < 3 && M[at].push([
+        "cracks", x - X0, y - Y0, w, h, {n: b.n, level: bad, body: (THING[b.kind.replaceAll(" ", "")] || {}).body}
+      ])
     }
     (b.cells || []).forEach(([x, y]) => put(x, y, "b"))
   });
@@ -425,7 +427,9 @@ function scene(s, P, now) {  // draws one whole screen into buf
     if (q.sort === "stone")
       lookOf(S.era && S.era.n).part(g, X, Y, S.era ? S.era.stones : 0, p);
     else
-      rising(g, q, X, Y, p, (c, a, b) => THING[k](c, a, b, q.plot[2] * T, q.plot[3] * T, v), t);
+      rising(
+          g, q, X, Y, p,
+          Object.assign((c, a, b) => THING[k](c, a, b, q.plot[2] * T, q.plot[3] * T, v), {tall: THING[k].tall}), t);
     if (q.sort !== "bridge" && q.sort !== "stone")
       pile(
           g, X + q.plot[2] * T + 6, Y + q.plot[3] * T + 13,
@@ -457,7 +461,9 @@ function scene(s, P, now) {  // draws one whole screen into buf
     const live = lookOf(old.n).live;
     live &&
         live(
-            g, old, ox, oy, t, S.village.built.filter(b => b.plot && b.area[0] === cx && b.area[1] === cy),
+            g, old, ox, oy, t,
+            S.village.built.filter(  // not what lies in rubble: no smoke from its chimney, no bell
+                b => b.plot && b.area[0] === cx && b.area[1] === cy && !BROKEN.some(q => q.n === b.n && q.level > 2)),
             Object.values(S.heroes).some(h => h.doing === "crying the news"))
   }
   const folk = (S.neighbours || []).filter(q => q.area[0] === cx && q.area[1] === cy);
@@ -556,6 +562,28 @@ function scene(s, P, now) {  // draws one whole screen into buf
       R(g, X + 7 - Math.cos(a) * 9, Y + 7 - Math.sin(a) * 7, 2, 2, "#fff2b3")
     }
   });
+  /* a tower stands far above its plot: whoever stands behind it was drawn over it, so that part is drawn once more */
+  const above = (X, Y, w, tall, f) => {
+    g.save();
+    g.beginPath();
+    g.rect(X - 14, Y - tall - 24, w + 28, tall + 24);
+    g.clip();
+    f();
+    g.restore()
+  }, ring = Object.values(S.heroes).some(h => h.doing === "crying the news");
+  S.village && S.village.built.forEach(b => {
+    const f = b.plot && THING[b.kind.replaceAll(" ", "")];
+    if (!f || !f.top || b.area[0] !== cx || b.area[1] !== cy || BROKEN.some(q => q.n === b.n && q.level > 2))
+      return;
+    const X = (b.plot[0] - ox) * T, Y = (b.plot[1] - oy) * T;
+    above(X, Y, b.plot[2] * T, f.tall, () => f.top(g, X, Y, t, ring))
+  });
+  if (q && q.area[0] === cx && q.area[1] === cy && (THING[q.kind.replaceAll(" ", "")] || {}).top) {
+    const X = (q.plot[0] - ox) * T, Y = (q.plot[1] - oy) * T, f = THING[q.kind.replaceAll(" ", "")];
+    above(
+        X, Y, q.plot[2] * T, f.tall,
+        () => rising(g, q, X, Y, q.done / q.turns, Object.assign((c, a, b) => f.top(c, a, b), {tall: f.tall}), t))
+  }
   if (home)
     Object.keys(P).filter(n => S.heroes[n].home && !P[n].s.some(v => v)).forEach((n, i, l) => {
       const p = P[n], k = l.slice(0, i).filter(o => S.heroes[o].home === S.heroes[n].home).length;

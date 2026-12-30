@@ -17,7 +17,7 @@ from heroworld.game.world import Game, Script, HEROES
 from heroworld.game import world
 
 F, M = HEROES
-ART = "6d395900d3874df352f3538e19e342f39e35261b414a6a53d4d9b6ae144bded9"  # as laid out by tools/format.sh: the same code as 4668d341
+ART = "35745c727cd8628c67467a24ef9b6eff8a46dda2cd20d7c0fad2bce8a818b88d"  # as 6d395900, but a building site takes its height from the drawing (f.tall), for a tower
 
 
 def make(root=None, on=True, speed=1, land_=True, **more):
@@ -768,6 +768,17 @@ def third():
         assert w > 20 and len(dots) % w == 0 and len(dots) // w > 40, k
         assert set(dots) <= set(".0123456789abcdefghijklmnopqrstuvwxyz"[: len(colours) + 1]), k
         assert f'piece3(c, "{k}", X, Y)' in (s / "era3.js").read_text(), k
+    # the tower is taller and narrower than its plot: the page is told how tall (for its site and for whoever stands
+    # behind it) and where its walls are (for a boss's cracks), and both fit the piece
+    look = (s / "era3.js").read_text()
+    tall = int(re.search(r"THING\.belltower\.tall = (\d+);", look).group(1))
+    left, wide = map(int, re.search(r"THING\.belltower\.body = \[(\d+), (\d+)\];", look).groups())
+    x, y, w = pieces["belltower"][:3]
+    assert -y <= tall <= -y + 4 and x <= left and left + wide <= x + w and "THING.belltower.top =" in look
+    game = dense_page("game.js")
+    assert (
+        "{tall:THING[k].tall}" in game and ".body}" in game and "q.level>2)" in game and "f.top(g,X,Y,t,ring)" in game
+    )
     page = (s / "index.html").read_text()
     assert 0 < page.index('src="/pieces3.js"') < page.index('src="/era3.js"')
     from heroworld import page as served
