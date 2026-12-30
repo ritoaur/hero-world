@@ -36,6 +36,8 @@ def main():
         threading.Thread(target=game.dream_loop, daemon=True).start()
     if game.press:
         threading.Thread(target=game.news_loop, daemon=True).start()
+    if app.helper:
+        threading.Thread(target=desk.help_loop, args=(app.helper, app.helper.rest), daemon=True).start()
     st = threading.Thread(target=desk.sync_loop, daemon=True)
     st.start()
     threading.Thread(target=game.direct, args=(app.wanted,), daemon=True).start()

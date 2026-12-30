@@ -124,10 +124,26 @@ def health(app):
             f"{len(game.reels)} news {'reel' if len(game.reels) == 1 else 'reels'} kept. Nothing is published from here.",
         )
 
+    def helper():
+        h = app.helper
+        if not h:
+            return "off", "No helper on another machine is set."
+        s = h.state()
+        n = f"{s['done']} {'question' if s['done'] == 1 else 'questions'} answered since the start"
+        if s["away"]:
+            return (
+                "wait",
+                f"Left alone for {max(1, s['away'] // 60)} more minutes: {s['why']}. The heroes carry on themselves. {n}.",
+            )
+        return ("ok" if s["model"] else "wait"), (
+            f"{s['model']} takes the reading and writing of studies. {n}." if s["model"] else "Not asked yet."
+        )
+
     for name, f in (
         ("The game", code),
         ("The heroes' model", model),
         ("The OCR model", ocr),
+        ("Helper for studies", helper),
         ("Documents", docs),
         ("Backup", backup),
         ("Shared store", store),

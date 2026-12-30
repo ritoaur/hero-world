@@ -1,9 +1,11 @@
 """The Desk: what the user gives the heroes to do and read, and what comes of it. Storage and work steps; no web code (deskweb.py).
 
-items   task (played as a quest), research (a question put to knowledge bases, arXiv, your datasets, the chat model), kb (a knowledge base)
+items   task (played as a quest), research (a question put to knowledge bases, arXiv, your datasets, the chat model), kb (a knowledge base),
+        study (a topic worked through as many questions, each written up as a chapter in Markdown, and at the end an agent file)
 docs    a knowledge base's documents, or what was found for a question (ref: the arXiv id, or "dataset:<name>"), kept as plain text in pieces ("chunks") a hero can read at one sitting
 jobs    the reading work, one step each: plan (search words for a question), lookup (finds papers; at the world computer, papers.py), read (one piece -> notes), combine (notes -> summary/report);
-        data (finds passages in the datasets, data_sets.py) and ask (puts the question to the chat model, elder.py), both at the computer too
+        data (finds passages in the datasets, data_sets.py) and ask (puts the question to the chat model, elder.py), both at the computer too;
+        for a study: outline (the topic -> its questions), chapter (one answered question -> a .md file), agent (the chapters -> the agent file)
 said    what the chat model answered. It is an opinion without sources: shown on the Desk only, never made into notes or facts, sent nowhere
 talks   when the chat model was asked, for the daily limit, and which chat on the chat page must be deleted again
 notes   a claim and the exact words it rests on. A note whose quote is not in the text is dropped by code, never shown.
@@ -17,6 +19,7 @@ from pathlib import Path
 
 PIECE, MAX_FILE, MAX_TEXT, FULL_REPORT = 9000, 20_000_000, 3_000_000, 40
 PAPERS, DEEPER = 5, 5  # papers for one question; pieces read beyond each paper's first
+STUDY = (3, 12, 40)  # questions of a study: fewest, as delivered, most
 PDF_PYTHON = (
     sys.executable
 )  # a Python that has pypdf ("pdf_python" in config.json); used as a separate, limited process
@@ -53,6 +56,40 @@ class Bad(ValueError):
 
 class TooLong(Exception):
     """The piece does not fit the model."""
+
+
+class Away(Exception):
+    """A helper elsewhere cannot take the step now. The step goes back on the pile and counts as no try."""
+
+
+def refs(text, ok=None):
+    """Numbers in brackets that name nothing are taken out, with the space before them. Without `ok`: all of them."""
+
+    def f(m):
+        keep = "".join(f"[{x}]" for x in re.findall(r"\d+", m[2]) if ok and ok(int(x)))
+        return (m[1] if keep else "") + keep
+
+    return re.sub(r"([ \t]*)\[(\d+(?:\s*,\s*\d+)*)\]", f, text).strip()
+
+
+COMMON = set(
+    "about also among been does from general have into more most over such than that their them these this those what when where which with within".split()
+)
+
+
+def anchored(question, topic):
+    """A question that does not name the study's field gets it added. "Which trends reshape measurement?" alone is looked up
+    in every field there is, and the answer then tells of some other one."""
+    head = " ".join(re.split(r"[:;(.]", topic, maxsplit=1)[0].split())
+    words = lambda s: {w[:5] for w in re.findall(r"[a-z]{4,}", s.lower()) if w not in COMMON}
+    key = words(head) or words(topic)
+    if not key or key & words(question):
+        return question
+    return f"{question.rstrip(' ?.!')}, in {head[:80]}?"
+
+
+def slug(s, most=50):
+    return "-".join(re.findall(r"[a-z0-9]+", s.lower()))[:most].strip("-") or "untitled"
 
 
 def split(text):
@@ -272,12 +309,12 @@ class Desk:
     # --- what the user does ------------------------------------------------------------------
     def add(self, b):
         kind, title, prio = b.get("kind"), " ".join(str(b.get("title") or "").split())[:120], b.get("prio", "free")
-        if kind not in ("task", "research", "kb"):
+        if kind not in ("task", "research", "kb", "study"):
             raise Bad("Unknown kind of item.")
         if prio not in ("now", "free", "hold"):
             raise Bad("Unknown priority.")
         if not title:
-            raise Bad("Give it a title." if kind != "research" else "Write the question.")
+            raise Bad(dict(research="Write the question.", study="Write the topic.").get(kind, "Give it a title."))
         body = {}
         if kind == "task":
             from heroworld.game.world import check_quest
@@ -288,7 +325,7 @@ class Desk:
                 check_quest(body)
             except ValueError as e:
                 raise Bad(f"The task is not complete: {e}.")
-        if kind == "research":
+        if kind in ("research", "study"):
             title = " ".join(str(b.get("title")).split())[:400]
             have = {r["id"] for r in self.q("select id from items where kind='kb'")}
             try:
@@ -298,6 +335,8 @@ class Desk:
             if not set(kbs) <= have:
                 raise Bad("Unknown knowledge base.")
             body = dict(kbs=kbs, arxiv=bool(b.get("arxiv")), data=bool(b.get("data")), elder=bool(b.get("elder")))
+            if kind == "study":  # the chat model is not asked for each of its questions: its few asks a day are yours
+                body["elder"] = False
             if body["arxiv"] and not self.papers:
                 raise Bad("The world computer is not set up, so arXiv cannot be searched.")
             if body["data"] and not self.data:
@@ -305,26 +344,45 @@ class Desk:
             if body["elder"] and not self.elder:
                 raise Bad("The chat model is not set up.")
             if not any(body.values()):
-                raise Bad("Choose where to look: a knowledge base, arXiv, your datasets or your chat model.")
+                raise Bad(
+                    "Choose where to look: a knowledge base, arXiv or your datasets."
+                    if kind == "study"
+                    else "Choose where to look: a knowledge base, arXiv, your datasets or your chat model."
+                )
+            if kind == "study":
+                try:
+                    n = int(b.get("questions") or STUDY[1])
+                except (TypeError, ValueError):
+                    raise Bad("The number of questions is not a number.")
+                if not STUDY[0] <= n <= STUDY[2]:
+                    raise Bad(f"A study has {STUDY[0]} to {STUDY[2]} questions.")
+                body.update(n=n, questions=[], chapters={})
             if kbs and self.q(f"select 1 from items where private=1 and id in ({','.join(map(str, kbs))})"):
                 b = dict(b, private=True)  # what comes from a private shelf stays private
         if kind == "kb":
             body = dict(about=str(b.get("about") or "")[:400])
         with self.lock:
-            i = self.db.execute(
-                "insert into items(kind,title,body,prio,private,created) values(?,?,?,?,?,?)",
-                (kind, title, json.dumps(body), prio, int(bool(b.get("private"))), time.time()),
-            ).lastrowid
-            for k in (
-                ["plan"] * bool(body.get("kbs"))
-                + ["lookup"] * bool(body.get("arxiv"))
-                + ["data"] * bool(body.get("data"))
-                + ["ask"] * bool(body.get("elder"))
-            ):
-                self.db.execute("insert into jobs(item,kind,state) values(?,?,'todo')", (i, k))
+            i = self._item(kind, title, body, prio, bool(b.get("private")))
         if kind == "task" and prio == "now":
             self.hand_over(i)
         self.refresh()
+        return i
+
+    def _item(self, kind, title, body, prio, private):
+        """A new item and its first steps. Call it holding the lock."""
+        i = self.db.execute(
+            "insert into items(kind,title,body,prio,private,created) values(?,?,?,?,?,?)",
+            (kind, title, json.dumps(body), prio, int(private), time.time()),
+        ).lastrowid
+        for k in (
+            ["outline"]
+            if kind == "study"
+            else ["plan"] * bool(body.get("kbs"))
+            + ["lookup"] * bool(body.get("arxiv"))
+            + ["data"] * bool(body.get("data"))
+            + ["ask"] * bool(body.get("elder"))
+        ):
+            self.db.execute("insert into jobs(item,kind,state) values(?,?,'todo')", (i, k))
         return i
 
     def file_report(self, title, text):
@@ -384,6 +442,9 @@ class Desk:
                         raise Bad("The heroes are on that quest right now.")
                     f.unlink()
             self.db.execute("update items set prio=? where id=?", (prio, i))
+            if r[0]["kind"] == "study":  # its open questions go with it
+                for c in json.loads(r[0]["body"])["questions"]:
+                    self.db.execute("update items set prio=? where id=? and done is null", (prio, c))
         if r[0]["kind"] == "task" and prio == "now":
             self.hand_over(i)
         self.refresh()
@@ -412,9 +473,17 @@ class Desk:
                     (self.root / d / f"desk-{i}.json").unlink(missing_ok=True)
             if r[0]["kind"] == "kb" and any(
                 i in json.loads(x["body"])["kbs"]
-                for x in self.q("select body from items where kind='research' and done is null")
+                for x in self.q("select body from items where kind in ('research','study') and done is null")
             ):
                 raise Bad("An open question uses this knowledge base. Delete the question first.")
+            body = json.loads(r[0]["body"])
+            if r[0]["kind"] == "study":  # its questions, their notes and its files go with it
+                self.db.execute(
+                    "update items set done=? where id=?", (time.time(), i)
+                )  # nothing more is started for it
+                for c in body["questions"]:
+                    self.delete(c)
+                shutil.rmtree(self.study_dir(i), ignore_errors=True)
             self.db.execute("begin")
             for d in self.q("select id from docs where item=?", i):
                 self._drop_doc(d["id"])
@@ -423,6 +492,8 @@ class Desk:
             self.db.execute("delete from items where id=?", (i,))
             self.db.execute("insert or ignore into gone values(?)", (f"hero-world:item-{i}",))
             self.db.execute("commit")
+            if body.get("study"):  # a question taken out of a study: the study does not wait for it
+                self._study_on(body["study"])
         self.refresh()
 
     def _drop_doc(self, d):
@@ -465,10 +536,17 @@ class Desk:
             return True
 
     # --- reading: what the heroes do ----------------------------------------------------------------
-    def take(self, now_only=False, look=None):
-        """The next step. look: True for looking up only, False for everything else, None for either."""
+    def take(self, now_only=False, look=None, helper=False):
+        """The next step. look: True for looking up only, False for everything else, None for either. helper: only what a
+        helper elsewhere may take, which is the reading and writing of a study that is not private."""
+        mine = (
+            f"""and i.private=0 and j.kind not in {LOOK} and (i.kind='study' or i.body like '%"study": %')
+                and not exists(select 1 from docs d join items k on k.id=d.item where d.id=j.doc and k.private=1)"""
+            if helper
+            else ""
+        )
         with self.lock:
-            r = self.q(f"""select j.*, i.title, i.kind ikind, i.private, i.body from jobs j join items i on i.id=j.item where j.state='todo' and i.prio {"='now'" if now_only else "in ('now','free')"} {"" if look is None else f"and j.kind in {LOOK}" if look else f"and j.kind not in {LOOK}"} {"" if self.can_ask() else "and j.kind<>'ask'"}
+            r = self.q(f"""select j.*, i.title, i.kind ikind, i.private, i.body from jobs j join items i on i.id=j.item where j.state='todo' {mine} and i.prio {"='now'" if now_only else "in ('now','free')"} {"" if look is None else f"and j.kind in {LOOK}" if look else f"and j.kind not in {LOOK}"} {"" if self.can_ask() else "and j.kind<>'ask'"}
                            order by i.prio='now' desc, j.kind='combine' desc, j.kind='ask', i.id, j.id limit 1""")
             if r:
                 self.db.execute("update jobs set state='doing' where id=?", (r[0]["id"],))
@@ -479,7 +557,7 @@ class Desk:
         try:
             return getattr(self, "_" + j["kind"])(j, brain, who)
         except BaseException as e:
-            paused = type(e).__name__ == "Paused" or not isinstance(e, Exception)
+            paused = type(e).__name__ == "Paused" or isinstance(e, Away) or not isinstance(e, Exception)
             with self.lock:
                 self.db.execute(
                     "update jobs set state=case when ? or tries<2 then 'todo' else 'failed' end, tries=tries+?, err=? where id=?",
@@ -490,6 +568,22 @@ class Desk:
             print("desk step failed", j["kind"], j["id"], repr(e)[:300], flush=True)
             if self.q("select 1 from jobs where id=? and state='failed'", j["id"]):
                 self._after(j)
+                if j["kind"] == "combine" and json.loads(j["body"]).get("study"):
+                    self._study_on(json.loads(j["body"])["study"], j["item"])  # the study goes on without this answer
+                if j["kind"] == "chapter":
+                    self._chapter_done(j["item"], j["chunk"], "")
+                if j["kind"] in ("outline", "agent"):
+                    with self.lock:
+                        self.db.execute(
+                            "update items set done=?, result=? where id=? and done is null",
+                            (
+                                time.time(),
+                                "The questions for this study could not be drawn up: three tries failed. Ask again, perhaps with a plainer topic."
+                                if j["kind"] == "outline"
+                                else "The chapters are written, but the agent file could not be: three tries failed. The reason is in the service's log.",
+                                j["item"],
+                            ),
+                        )
             return None
         finally:
             self.refresh()
@@ -634,6 +728,11 @@ class Desk:
                 self._after(j)
             return None
         ask, todo, got, dropped = j["title"] if j["ikind"] == "research" else None, [c[0]["text"]], [], 0
+        of = self.q("select title from items where id=?", json.loads(j["body"]).get("study") or 0) if ask else None
+        if (
+            of
+        ):  # a question of a study: the reader is told the study's topic, so a text from another field is left alone
+            ask = f"{ask} (asked within a study of: {of[0]['title'][:200]})"
         while todo:
             part = todo.pop(0)
             try:
@@ -665,7 +764,7 @@ class Desk:
 
     def _after(self, j):
         """When the last piece is read, or nothing was found to read: put the notes together."""
-        if j["kind"] == "combine":
+        if j["kind"] in ("combine", "outline", "chapter", "agent"):
             return
         if j["kind"] == "ask":
             return self._only_asked(j)
@@ -743,7 +842,215 @@ class Desk:
                 self.db.execute("update docs set summary=? where id=?", (text, j["doc"]))
             else:
                 self.db.execute("update items set done=?, result=? where id=?", (time.time(), text, j["item"]))
+                if json.loads(j["body"]).get("study"):
+                    self._study_on(json.loads(j["body"])["study"], j["item"])
         return f"put the notes on {self._name(j) if kb or j['private'] else '“' + j['title'][:80] + '”'} together"
+
+    # --- a study: a topic -> questions -> a chapter for each -> the agent file ------------------------------
+    def study_dir(self, i):
+        return self.dir / "studies" / str(int(i))
+
+    def _study(self, i):
+        r = self.q("select * from items where id=? and kind='study'", i)
+        return (r[0], json.loads(r[0]["body"])) if r else (None, None)
+
+    def _study_on(self, i, answered=None):
+        """Called holding the lock or not: a question of the study was answered (its chapter is to be written), given up
+        or deleted. When no question is open any more, the agent file is next."""
+        with self.lock:
+            s, b = self._study(i)
+            if not s or s["done"]:
+                return
+            if answered and not self.q("select 1 from jobs where item=? and kind='chapter' and chunk=?", i, answered):
+                if self.q("select 1 from items where id=? and done is not null", answered):
+                    self.db.execute(
+                        "insert into jobs(item,chunk,kind,state) values(?,?,'chapter','todo')", (i, answered)
+                    )
+                else:
+                    b["chapters"][str(answered)] = ""
+                    self.db.execute("update items set body=? where id=?", (json.dumps(b), i))
+            here = {
+                r["id"] for r in self.q(f"select id from items where id in ({','.join(map(str, b['questions'])) or 0})")
+            }
+            if (
+                b["questions"]
+                and all(str(c) in b["chapters"] for c in here)
+                and not self.q(
+                    "select 1 from jobs where item=? and kind in ('outline','chapter') and state in ('todo','doing')", i
+                )
+                and not self.q("select 1 from jobs where item=? and kind='agent'", i)
+            ):
+                self.db.execute("insert into jobs(item,kind,state) values(?,'agent','todo')", (i,))
+
+    def _chapter_done(self, i, child, name):
+        with self.lock:
+            s, b = self._study(i)
+            if s:
+                b["chapters"][str(child)] = name
+                self.db.execute("update items set body=? where id=?", (json.dumps(b), i))
+        self._study_on(i)
+
+    def _by(self, brain, who):
+        m = getattr(brain, "byline", "") or self.model
+        return f"{who} ({m})" if m else who
+
+    def _chapter_text(self, i, name):
+        """What a chapter says, without its heading, its sources and its note numbers: these mean nothing outside it."""
+        try:
+            t = (self.study_dir(i) / name).read_text()
+        except OSError:
+            return ""
+        return refs(t.partition("*\n\n")[2].partition("\n\n## Sources\n")[0])
+
+    def _write(self, i, name, text):
+        d = self.study_dir(i)
+        d.mkdir(parents=True, exist_ok=True)
+        t = d / (name + ".tmp")
+        t.write_text(text)
+        os.chmod(t, 0o600)
+        t.replace(d / name)
+
+    def _outline(self, j, brain, who):
+        """The topic becomes its questions. They come from the topic alone, never from a text that was read."""
+        b = json.loads(j["body"])
+        seen, qs = set(), []
+        for x in brain.study_questions(j["title"], b["n"]):
+            x = " ".join(str(x).split())[:300]
+            if len(x.split()) < 5:  # a scrap, such as the cut-off end of the question before, is no question
+                continue
+            x = anchored(x, j["title"])
+            if norm(x) not in seen:
+                seen.add(norm(x))
+                qs.append(x)
+        qs = qs[: b["n"]]
+        if len(qs) < STUDY[0]:
+            raise RuntimeError(f"only {len(qs)} usable questions")
+        with self.lock:
+            s, b = self._study(j["item"])
+            if not s or not self._finish(j):
+                return None
+            ask = dict(kbs=b["kbs"], arxiv=b["arxiv"], data=b["data"], elder=False, study=j["item"])
+            b["questions"] = [self._item("research", x, ask, s["prio"], bool(s["private"])) for x in qs]
+            self.db.execute("update items set body=? where id=?", (json.dumps(b), j["item"]))
+        return f"drew up {len(qs)} questions for " + (
+            "a sealed study" if j["private"] else f"the study “{j['title'][:80]}”"
+        )
+
+    def _chapter(self, j, brain, who):
+        """One answered question, written up from its notes as a chapter. The sources below it are put there by code."""
+        c = self.q("select * from items where id=?", j["chunk"])
+        ns = self.q(
+            "select n.claim, n.quote, d.name from notes n left join docs d on d.id=n.doc where n.item=? and n.state<>'bin' order by n.chunk, n.id",
+            j["chunk"],
+        )[:FULL_REPORT]
+        b = json.loads(j["body"])
+        k = b["questions"].index(j["chunk"]) + 1 if j["chunk"] in b["questions"] else 0
+        name = ""
+        if c and ns and k:
+            text = brain.study_chapter(
+                j["title"], c[0]["title"], [f"[{i}] {n['claim']} (from {n['name']})" for i, n in enumerate(ns, 1)]
+            )
+            text = refs(text, lambda x: 1 <= x <= len(ns))
+            name = f"{k:02d}-{slug(c[0]['title'])}.md"
+            self._write(
+                j["item"],
+                name,
+                f"# {c[0]['title']}\n\n*Chapter {k} of the study “{j['title']}”. Written by {self._by(brain, who)}"
+                + f" from {len(ns)} {'note' if len(ns) == 1 else 'notes'}. Each quote under Sources was checked to be in its text; the conclusions were not.*\n\n"
+                + text
+                + "\n\n## Sources\n\n"
+                + "\n".join(f"[{i}] {n['name']}: “{n['quote']}”" for i, n in enumerate(ns, 1))
+                + "\n",
+            )
+        with self.lock:
+            if not self._finish(j):
+                return None
+        self._chapter_done(j["item"], j["chunk"], name)
+        if not name:
+            return None
+        return f"wrote chapter {k} of " + ("a sealed study" if j["private"] else f"the study “{j['title'][:80]}”")
+
+    def _agent(self, j, brain, who):
+        """The chapters become one agent file: a draft for you to read. It changes nothing by itself."""
+        b = json.loads(j["body"])
+        rows = {
+            r["id"]: r
+            for r in self.q(
+                f"select id, title, result from items where id in ({','.join(map(str, b['questions'])) or 0})"
+            )
+        }
+        got, bare = [], []
+        for k, c in enumerate(b["questions"], 1):
+            if c not in rows:
+                continue
+            if b["chapters"].get(str(c)):
+                got.append(
+                    (k, rows[c]["title"], self._chapter_text(j["item"], b["chapters"][str(c)]), b["chapters"][str(c)])
+                )
+            else:
+                bare.append(rows[c]["title"])
+        if got:
+            each = max(300, min(1800, 14000 // len(got)))  # what the model is given of each chapter
+            while True:
+                try:
+                    text = brain.study_agent(j["title"], [f"[{k}] {q}\n{a[:each]}" for k, q, a, _ in got])
+                    break
+                except TooLong:
+                    if each <= 150:
+                        raise
+                    each //= 2
+            text = refs(text, {k for k, *_ in got}.__contains__)
+            out = (
+                f"# Agent file: {j['title']}\n\n*A draft by {self._by(brain, who)}"
+                + f", drawn from the {len(got)} {'chapter' if len(got) == 1 else 'chapters'} of this study. A number in brackets names the chapter a line rests on. It is a draft for you to read and change: nothing uses it by itself.*\n\n"
+                + text
+                + "\n\n## Chapters\n\n"
+                + "\n".join(f"[{k}] {q} (`{f}`)" for k, q, _, f in got)
+                + ("\n\n## Questions without a chapter\n\n" + "\n".join("- " + q for q in bare) if bare else "")
+                + "\n"
+            )
+            self._write(j["item"], "AGENT.md", out)
+        else:
+            out = "No question of this study got a chapter, so no agent file was written. Open the questions to see what was found for each."
+        with self.lock:
+            if not self._finish(j):
+                return None
+            self.db.execute("update items set done=?, result=? where id=?", (time.time(), out[:12000], j["item"]))
+        return ("wrote the agent file of " if got else "closed, without a chapter, ") + (
+            "a sealed study" if j["private"] else f"the study “{j['title'][:80]}”"
+        )
+
+    def study_file(self, i, name):
+        """A file of a study for download: only one that is really in its folder."""
+        d = self.study_dir(i)
+        if not d.is_dir() or name not in [f.name for f in d.iterdir() if f.suffix == ".md"]:
+            raise Bad("That file is not there.")
+        return d / name
+
+    def help_loop(self, helper, rest=2, idle=20, sleep=time.sleep):
+        """A helper elsewhere (helper.py) takes the reading and writing of studies while it is free. The heroes do the rest,
+        and all of it while the helper is away."""
+        while not self.stop:
+            j = None
+            try:
+                if helper.free():
+                    j = self.take(helper=True)
+                    if j:
+                        line = self.do(j, helper, helper.name)
+                        if line and j["kind"] in (
+                            "outline",
+                            "chapter",
+                            "agent",
+                        ):  # not every piece: the tale is the heroes'
+                            self.said(helper.name, line)
+            except Away as e:
+                print("helper away:", str(e)[:200], flush=True)
+                j = None
+            except Exception as e:
+                print("helper step failed:", repr(e)[:300], flush=True)
+            sleep(rest if j else idle)
+
+    said = staticmethod(lambda who, line: None)  # the game tells it in the tale
 
     # --- what the Desk page shows ----------------------------------------------------------------------
     def overview(self):
@@ -790,6 +1097,17 @@ class Desk:
             b = json.loads(i["body"])
             if i["kind"] == "task":
                 x.update(self._task(i["id"], b))
+            elif i["kind"] == "study":
+                d = self.study_dir(i["id"])
+                x.update(
+                    kbs=b.get("kbs"),
+                    arxiv=b.get("arxiv"),
+                    data=b.get("data"),
+                    wanted=b["n"],
+                    questions=b["questions"],
+                    chapters=b["chapters"],
+                    agent=(d / "AGENT.md").exists(),
+                )
             else:
                 x.update(
                     kbs=b.get("kbs"),
@@ -797,10 +1115,20 @@ class Desk:
                     arxiv=b.get("arxiv"),
                     data=b.get("data"),
                     elder=E.get(i["id"]),
+                    study=b.get("study"),
                 )
             out.append(x)
         for r in self.q("select distinct item from jobs where kind in ('lookup','data') and state in ('todo','doing')"):
             next(x for x in out if x["id"] == r["item"])["look"] = True
+        by = {x["id"]: x for x in out}
+        for x in out:  # a study shows the work of its questions as its own
+            if x["kind"] == "study":
+                mine = [by[c] for c in x["questions"] if c in by]
+                x.update(
+                    left=x["left"] + sum(c["left"] for c in mine),
+                    read=x["read"] + sum(c["read"] for c in mine),
+                    answered=sum(bool(c["done"]) for c in mine),
+                )
         return dict(
             items=out,
             arxiv=bool(self.papers),
@@ -829,6 +1157,9 @@ class Desk:
         return r
 
     def notes(self, i):
+        s, b = self._study(i)
+        if s:  # a study shows the notes of its questions
+            return [n for c in b["questions"] for n in self.notes(c)]
         return self.q(
             "select n.id, n.who, n.claim, n.quote, n.state, n.at, n.dirty, d.name doc from notes n left join docs d on d.id=n.doc where n.item=? order by n.id",
             i,
@@ -961,6 +1292,11 @@ class Desk:
                     for g in WORLD
                     for p in self.root.glob(g)
                     if p.is_file() and not p.is_symlink() and not p.name.startswith("._")
+                }
+                | {  # what the studies wrote, where the Desk's folder is in the game's
+                    p
+                    for p in (self.dir / "studies").glob("*/*.md")
+                    if p.is_file() and not p.is_symlink() and self.root in p.parents
                 }
             ):
                 b = f.read_bytes()

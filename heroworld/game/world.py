@@ -158,6 +158,7 @@ class Game(Wild, Boss, Night, Reel):
         self.boss_setup(saved, wards, practice_hours)
         if desk:
             desk.changed = self.touch
+            desk.said = lambda who, line: self.tell(who, line, "note")  # what a helper elsewhere did for a study
             desk.playing = lambda: self.quest["id"] if self.quest and self.phase in ("quest", "won") else None
         for d in ("quests/inbox", "quests/done", "quests/rejected", "results"):
             (self.root / d).mkdir(parents=True, exist_ok=True)
@@ -1107,6 +1108,16 @@ class Script:
 
     def search_words(self, question):
         return question.split()
+
+    def study_questions(self, topic, n):
+        return [f"What is known about part {i} of {topic}?" for i in range(1, n + 1)]
+
+    def study_chapter(self, topic, question, lines):
+        return f"In short [1].\n\n## What the sources say\n\n{len(lines)} notes [1][{len(lines) + 5}]."
+
+    def study_agent(self, topic, chapters):
+        said = chapters[0].split("\n", 1)[1].split("\n")[0]  # the first chapter's first line, without its note numbers
+        return f"## Role\n\nAn agent for {topic} [1] [99].\n\n## What it knows\n\n- {len(chapters)} chapters [1]\n- said: {said}"
 
     paper_words = search_words
 

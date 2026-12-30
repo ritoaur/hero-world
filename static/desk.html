@@ -138,6 +138,7 @@
         <div class="tabs" role="tablist">
           <button role="tab" data-tab="kb" aria-selected="true">Knowledge base</button>
           <button role="tab" data-tab="research" aria-selected="false">Question</button>
+          <button role="tab" data-tab="study" aria-selected="false">Study</button>
           <button role="tab" data-tab="task" aria-selected="false">Task</button>
         </div>
         <form id="add">
@@ -149,6 +150,19 @@
             <label for="q-title">What do you want to know?</label>
             <textarea id="q-title" rows="3" maxlength="400"></textarea>
             <fieldset id="q-kbs">
+              <legend>Look in</legend>
+            </fieldset>
+          </div>
+          <div data-for="study" hidden>
+            <label for="s-title">What should they study?</label>
+            <textarea id="s-title" rows="3" maxlength="400"
+              placeholder="Internet marketing: methods, how results are measured, recent trends"></textarea>
+            <label for="s-n">How many questions</label>
+            <input id="s-n" type="number" min="3" max="40" value="12">
+            <p class="hint">They draw up that many questions from your topic, answer each from what you let them search,
+              and write each answer up as a chapter in Markdown. At the end they draft an agent file from the chapters.
+              A long piece of work: count on hours, or days for many questions.</p>
+            <fieldset id="s-kbs">
               <legend>Look in</legend>
             </fieldset>
           </div>

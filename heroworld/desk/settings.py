@@ -199,6 +199,13 @@ FIELDS = [
     F("store", 7, "text", "The address of a note store of your own. Empty: notes stay on the Desk."),
     F("arxiv", 7, "text", "The folder of your own copy of arXiv. Empty: none.", "runs"),
     F("arxiv_live", 7, "bool", "May arxiv.org itself be asked?"),
+    F(
+        "helper",
+        7,
+        "json",
+        "A bigger model on another machine of yours that takes the reading and writing of studies while it is free: url (Ollama's address there), name, rest_seconds, slow_seconds, away_minutes, model. Empty: none.",
+        "runs",
+    ),
     F("datasets", 7, "text", "A JSON file that lists your datasets.", "runs"),
     F("gatekeeper", 7, "text", "The folder of a gatekeeper in front of your chat model. Empty: off.", "runs"),
     F("chat_asks_a_day", 7, "int", "How often in a day a hero may ask your chat model. 0: never."),

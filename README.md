@@ -65,7 +65,8 @@ On from the first start:
 
 - **The world:** exploring, a village, inventions, a market, homes, a farm, and eras that follow one another.
 - **Quests and the Desk:** [quests from files](MANUAL.md#giving-it-a-quest), and [the Desk](MANUAL.md#the-desk) for
-  tasks, questions and texts to read. PDFs need `pypdf`.
+  tasks, questions and texts to read, and for [studies](MANUAL.md#studies): a topic worked through as many questions,
+  each written up as a chapter in Markdown, with a draft of an agent file at the end. PDFs need `pypdf`.
 - **Documents into Markdown:** [a folder](MANUAL.md#documents-into-markdown) that turns PDFs, Word and HTML files into
   Markdown. It needs a model, and `pypdf` for PDFs; with `ocr` set, an OCR model reads the pages from their pictures.
 
@@ -99,6 +100,7 @@ Off until you turn them on:
 - **What can go online, only once you turn it on:**
   - the site watch: your pages, and 1.1.1.1 and cloudflare.com;
   - arXiv look-ups: a few search words to arxiv.org, never for a private question;
+  - a helper for studies, if you name one: what a study reads goes to that machine of yours, never for a private study;
   - push messages to an ntfy address you give;
   - whatever your own services do.
 

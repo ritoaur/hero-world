@@ -34,6 +34,7 @@ unnoticed. Whatever reaches beyond the game's own folder is off until you set it
 | `wards`, `wards_repair`, `disks`, `ntfy`, `sites`, `sites_gate`, `practice_boss_hours` | off | Bosses, see there. `disks`: the folders whose free space a report names. |
 | `ledger` | `{}` | `{"every_minutes": 15}`: a page of what the heroes finished, see "The ledger". |
 | `coins`, `farm`, `tidy`, `growth`, `works`, `eras` | `{}` | The game's own rules; each section below names its keys. |
+| `helper` | `{}` | `{"url": "http://host:11434"}`: a bigger model on another machine of yours that takes the reading and writing of studies while it is free, see "A helper for studies". |
 | `store`, `arxiv`, `arxiv_live`, `datasets`, `gatekeeper`, `chat_asks_a_day`, `chat_quiet_minutes`, `chat_off`, `big_card`, `news_*`, `sweep`, `sweep_move` | off | Parts that need services of your own, at the end. |
 
 **`mind`**, all optional:
@@ -552,6 +553,46 @@ The Desk has five parts, chosen at the top. Each one is laid out in equal column
 | **Health** | One tile for each part that runs beside the game: running, waiting, off, or "look at this". |
 | **Inventory** | Each hero's pack, the storage places at home, tools, the camp shelf, the furniture, and the list of every thing there is. |
 
+### Studies
+A question gets one answer. A **study** (the tab "Study" under Knowledge) is for a whole topic, such as "internet marketing: methods, how
+results are measured, recent trends", and ends in files the heroes wrote:
+
+1. From your topic the heroes draw up the number of questions you asked for (3 to 40, 12 as delivered). The questions come **from the topic
+   alone**: nothing that is read later can add a question, so a text cannot send the heroes somewhere.
+2. Each question is an ordinary question: looked up in the knowledge bases, the arXiv copy and the datasets you ticked, read piece by piece,
+   with notes whose quotes are checked to be in the text. Your chat model is not asked: its few asks a day are yours.
+3. Each answered question is written up as a **chapter**, a Markdown file: a short answer, what the sources say, what to do with it, what is
+   left open, and below it the sources. The list of sources is put there by the code from the checked notes, not by the model.
+4. From the chapters they draft an **agent file**, `AGENT.md`: role, what it knows, how it works, what to measure, open questions, each point
+   with the number of the chapter it rests on.
+
+The files are in `desk_dir/studies/<number>/` and can be downloaded from the opened study. The agent file is a draft for you: nothing uses
+it by itself. What you want of it you put into the heroes' prompts yourself (see "The heroes' own prompts"). A question nothing was found
+for, or whose chapter could not be written, gets none and is listed at the end of the agent file. "Now", "when free" and "not yet" pass on to a study's questions; deleting a
+study deletes its questions, notes and files. A study that looks in a private knowledge base is private, as a question is.
+
+Count on time: every question means look-ups at the camp's computer and up to some dozens of pieces to read. And read the result as what it
+is: quotes that are really in the sources, put together by a small model whose conclusions nobody checked.
+
+#### A helper for studies (`helper.py`)
+With `helper` set in config.json, a bigger model on another machine of yours takes the long part, the reading and the writing, while it is
+free. The heroes still do the look-ups at the camp's computer, and do all of it themselves while the helper is away. `{"url": "http://host:11434", "name": "the scribe"}` names an Ollama server (`/api/ps`, `/api/chat`). The helper is
+used only:
+
+- for studies, and never for a private one: what a private study reads stays on this machine. What other studies read (pieces of your
+  knowledge bases, papers, dataset passages) is sent to that machine, so name only a machine of yours;
+- with the model that is already loaded there (`model` to insist on one by name); nothing is loaded or swapped;
+- one question at a time, with `rest_seconds` (2) between two;
+- while it answers briskly. If it does not answer, has no model loaded, or an answer takes more than half of `slow_seconds` (120), because
+  somebody else is using it or it is running hot, it is left alone for `away_minutes` (10) and the step goes back on the pile.
+
+Of what the helper did, the tale tells the questions, each chapter and the agent file under its `name`, and the chapter says who wrote
+it, with which model. The Health part has a tile
+for it.
+
+Tests: `tests/test_study.py` (the whole way from a topic to the agent file, what goes wrong on the way, what a helper may take, the helper
+against a stand-in server, and the routes of a started game).
+
 ### Work directories (`workdirs.py`)
 A work directory is a folder you fill and the prompt its files are worked with. `tasks/<name>.md` is a prompt that came with the code. What you
 save on the Desk is written to `tasks/mine/<name>.md`, which goes first and which no update of the code touches; the version before each save
@@ -578,7 +619,7 @@ Who each hero is (one line each) and the three texts they are told: on a quest, 
 came with.
 
 ### Health and inventory
-Health reads what the server already knows: since when it runs and which version, the heroes' model, the OCR model, the documents, the age of
+Health reads what the server already knows: since when it runs and which version, the heroes' model, the OCR model, the helper for studies, the documents, the age of
 the last nightly backup (older than 26 hours is "look at this"), the shared store, the watch over services and sites, dream reels, news
 reels. Inventory shows the packs and the storage places (see "What they own"); a number that has reached its limit is marked full. Below them
 are the tools and the blanket, the camp shelf, and each hero's furniture with where every piece stands.
@@ -655,7 +696,7 @@ column by hand, stop the game first: `python3 -m heroworld.atlas.worldgen grow w
 ## Backup and restore
 With `backup_dir` set, at every start and every 6 hours two files are written to `backup_dir`, one pair per weekday: `desk-<day>.db` (the Desk) and
 `world-<day>.tar.gz` (map, journal, coins, points of the era, things made, news and sweep records, repairs, quests, results,
-your settings (`config.json`, the service list, `sites.md`), `hooks.py`). A copy is read back before it replaces the last one. If the backup disk is missing, nothing is written and
+your settings (`config.json`, the service list, `sites.md`), `hooks.py`, the chapters and agent files of studies). A copy is read back before it replaces the last one. If the backup disk is missing, nothing is written and
 the log says "backup failed". Dream reels are copied to `dreams/` in there, each once, and stay
 after the game has dropped its own after 14 nights. Not in it: the Desk key, the news films (they are in the news archive) and the code.
 
@@ -776,6 +817,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 |---|---|
 | `data_sets.py` | Hugging Face datasets you have fetched |
 | `elder.py` | Asking your own bigger chat model, a few times a day and only while nobody else needs it |
+| `helper.py` | A bigger model on another machine of yours that takes the reading and writing of studies while it is free |
 | `paper_tool.py` | Asks the local arXiv copy ("arxiv" in config.json, its own library arxivdb and reranker) |
 | `papers.py` | The world computer |
 

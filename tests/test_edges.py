@@ -362,6 +362,7 @@ def health():
         "The game",
         "The heroes' model",
         "The OCR model",
+        "Helper for studies",
         "Documents",
         "Backup",
         "Shared store",
@@ -383,7 +384,7 @@ def health():
         assert by[name][0] == "off", (name, by[name])  # whatever reaches beyond the folder is off until it is set
     assert by["Documents"][0] in ("wait", "off") and "could not be looked at" not in json.dumps(tiles)
     shutil.rmtree(root.parent)
-    print("  9 tiles from a started game:", {t["name"]: t["state"] for t in tiles})
+    print(f"  {len(tiles)} tiles from a started game:", {t["name"]: t["state"] for t in tiles})
     print(f"  40 states asked in a row, builds: {stamps}; the map and the live line answer")
 
 

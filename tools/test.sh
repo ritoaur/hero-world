@@ -28,6 +28,7 @@ for g in prompts files again web heroes; do run workdirs $g; done
 for g in judged trouble play pull kept page; do run gauges $g; done
 for g in words game; do run runes $g; done
 for g in files turn called asker off; do run errands $g; done
+for g in flow trouble hand helper web; do run study $g; done
 for g in scripts sheets drawn pages; do run layout $g; done
 wait
 bad=0; n=0

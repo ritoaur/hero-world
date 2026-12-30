@@ -38,6 +38,7 @@ DEFAULTS = dict(
     chat_off=[],
     arxiv="",
     arxiv_live=False,
+    helper={},
     desk_dir="desk",
     store="",
     backup_dir="",

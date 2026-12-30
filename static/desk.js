@@ -75,6 +75,7 @@ const num = (n, a, b) => `${n.toLocaleString("en")} ${n === 1 ? a : b || a + "s"
 const GO = {
   kb: "Create knowledge base",
   research: "Ask the heroes",
+  study: "Start the study",
   task: "Give them the task"
 };
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
@@ -103,6 +104,13 @@ $("add").onsubmit = async e => {
       for (const k of ["arxiv", "data", "elder"])
         b[k] = !!document.querySelector(`#q-kbs input[value=${k}]:checked`)
     }
+    if (tab === "study") {
+      b.title = $("s-title").value;
+      b.questions = +$("s-n").value;
+      b.kbs = [...document.querySelectorAll("#s-kbs input:checked")].filter(x => +x.value).map(x => +x.value);
+      for (const k of ["arxiv", "data"])
+        b[k] = !!document.querySelector(`#s-kbs input[value=${k}]:checked`)
+    }
     if (tab === "task") {
       b.title = $("t-title").value;
       b.how = $("t-how").value;
@@ -119,7 +127,8 @@ $("add").onsubmit = async e => {
         b.instruction = $("t-ask").value
     }
     const r = await api("add", b);
-    ["kb-title", "q-title", "t-title", "t-boxes", "t-ask", "t-items"].forEach(i => $(i).value = "");
+    ["kb-title", "q-title", "s-title", "t-title", "t-boxes", "t-ask", "t-items"].forEach(i => $(i).value = "");
+    $("s-n").value = 12;
     $("private").checked = false;
     $("prio").value = "free";
     if (tab !== "task")
@@ -132,7 +141,11 @@ $("add").onsubmit = async e => {
 };
 function bases() {
   $("private-store").hidden = !A.store;
-  const f = $("q-kbs"), K = A.items.filter(i => i.kind === "kb"),
+  looks($("q-kbs"), true);
+  looks($("s-kbs"), false)
+}
+function looks(f, chat) {
+  const K = A.items.filter(i => i.kind === "kb"),
         k = JSON.stringify([A.arxiv, A.arxiv_live, A.data, A.elder, K.map(i => [i.id, i.title])]);
   if (f.dataset.k === k)
     return;
@@ -165,7 +178,7 @@ function bases() {
                 el("p", "hint", "The heroes pick up to three by name. Name one in your question to be sure it is used.")
               ] :
               []),
-      ...(A.elder ?
+      ...(A.elder && chat ?
               [
                 row("elder", "Your chat model"),
                 el("p", "hint",
@@ -173,8 +186,9 @@ function bases() {
                        A.elder.left} left). It answers from memory, without sources.`)
               ] :
               []),
-      ...(K.length || A.arxiv || A.data || A.elder ? [] : [el("p", "hint",
-                                                              "There is no knowledge base yet. Create one first.")]))
+      ...(K.length || A.arxiv || A.data || A.elder && chat ?
+              [] :
+              [el("p", "hint", "There is no knowledge base yet. Create one first.")]))
 }
 
 /* ---- what is on the desk ---- */
@@ -193,6 +207,15 @@ function status(i) {
         i.done ? `Done, ${num(i.items.length, "line")}` :
         i.prio === "hold" ? `Not yet, ${num(i.items.length, "line")}` :
                             `Waiting, ${num(i.items.length, "line")}`;
+  if (i.kind === "study") {
+    const all = i.questions.length, ch = Object.values(i.chapters).filter(Boolean).length;
+    if (i.done)
+      return i.agent ? `Done: ${num(ch, "chapter")} and the agent file` : "Done, without an agent file";
+    if (!all)
+      return i.prio === "hold" ? "Not yet" : "The questions are being drawn up";
+    return `${i.answered} of ${num(all, "question")} answered, ${num(ch, "chapter")} written` +
+        (i.left ? `, ${num(i.left, "piece")} ${i.prio === "hold" ? "to read, on hold" : "left to read"}` : "")
+  }
   if (i.look)
     return i.prio === "hold" ? "To look up, on hold" : "To look up at the camp's computer";
   const p = [];
@@ -264,9 +287,14 @@ function item(i) {
   if (!i.done || i.kind === "kb")
     t.append(s);
   d.append(t);
-  const all = i.kind === "task" ? i.items.length : i.left + i.read,
-        did = i.kind === "task" ? i.items.length - i.left : i.read;
-  if (all && did < all && !i.look) {
+  const st = i.kind === "study" && i.questions.length,
+        all = st        ? 2 * st + 1 :
+      i.kind === "task" ? i.items.length :
+                          i.left + i.read,
+        did = st        ? i.answered + Object.keys(i.chapters).length :
+      i.kind === "task" ? i.items.length - i.left :
+                          i.read;
+  if (all && did < all && !i.look && !i.done) {
     const b = el("div", "bar"), f = el("i");
     f.style.width = 100 * did / all + "%";
     b.append(f);
@@ -307,9 +335,10 @@ function item(i) {
   x.type = "button";
   x.onclick = async () => {
     if (!confirm(`Delete “${i.title}”? Its ${
-            i.kind === "kb"       ? "documents and notes" :
-                i.kind === "task" ? "results" :
-                                    "answer and notes"} go too and cannot be brought back.${
+            i.kind === "kb"        ? "documents and notes" :
+                i.kind === "study" ? "questions, notes, chapters and agent file" :
+                i.kind === "task"  ? "results" :
+                                     "answer and notes"} go too and cannot be brought back.${
             A.store ? " Notes you kept stay in the shared store." : ""}`))
       return;
     try {
@@ -372,7 +401,41 @@ function more(i) {
     m.append(u);
     return m
   }
-  if (i.result) {
+  if (i.kind === "study") {
+    const file = (name, text) => {
+      const a = el("a", "", text);
+      a.href = `/desk/api/study/${i.id}/${encodeURIComponent(name)}`;
+      a.download = name;
+      return a
+    };
+    if (i.result) {
+      m.append(el("div", "paper", i.result));
+      if (i.agent)
+        m.append(
+            file("AGENT.md", "Download the agent file"),
+            el("p", "hint",
+               "A draft by a model, drawn from the chapters. Nothing uses it by itself: " +
+                   "read it, change it, and put what you want of it into the heroes' prompts yourself."))
+    }
+    if (i.questions.length) {
+      const s = el("section"), u = el("ul", "docs"), by = Object.fromEntries(A.items.map(x => [x.id, x]));
+      s.append(el("h3", "", "Questions and chapters"));
+      i.questions.forEach((c, k) => {
+        const q = by[c], l = el("li", "", q ? `${k + 1}. ${q.title}` : `${k + 1}. (deleted)`), f = i.chapters[c];
+        if (q)
+          l.append(el("small", "", f ? "chapter written" : c in i.chapters ? "no chapter" : status(q) || "waiting"));
+        if (f)
+          l.append(file(f, "Download"));
+        u.append(l)
+      });
+      s.append(
+          u,
+          el("p", "hint",
+             "The quotes under a chapter's sources are checked to be in the text that was read; the conclusions are not."));
+      m.append(s)
+    }
+  }
+  if (i.result && i.kind !== "study") {
     m.append(el("div", "paper", i.result));
     if (i.kind === "research" && i.notes.n)
       m.append(el(
@@ -628,7 +691,8 @@ function draw() {
   const kept = {};
   box.querySelectorAll("[data-keep]").forEach(e => kept[e.dataset.keep] = [e.value, e.selectionStart, e.selectionEnd]);
   const y = scrollY;
-  box.replaceChildren(...A.items.map(item));
+  const S = new Set(A.items.filter(i => i.kind === "study").map(i => i.id));
+  box.replaceChildren(...A.items.filter(i => !S.has(i.study)).map(item));
   box.querySelectorAll("[data-keep]").forEach(e => {
     const k = kept[e.dataset.keep];
     if (!k)

@@ -300,7 +300,7 @@ class Mind:
         self.card = dict(watts=round(int(w) / 1e6) if w else None, temp=round(int(t) / 1000) if t else None)
 
     # --- asking ------------------------------------------------------------------------
-    def ask(self, system, user, n, schema=None, temp=0.6):
+    def ask(self, system, user, n, schema=None, temp=0.6, wait=60):
         if self.state != "awake":
             raise Paused()
         b = dict(
@@ -322,7 +322,7 @@ class Mind:
                 urllib.request.Request(
                     self.base + "/v1/chat/completions", json.dumps(b).encode(), {"Content-Type": "application/json"}
                 ),
-                timeout=60,
+                timeout=wait,
             ) as r:
                 c = json.load(r)["choices"][0]
         except urllib.error.HTTPError as e:
@@ -711,6 +711,66 @@ class Mind:
         if not c:
             raise RuntimeError("empty summary")
         return c if end == "stop" else c.rsplit(".", 1)[0] + ". (cut short)"
+
+    # --- a study (desk.py): the topic alone becomes questions; notes become a chapter; chapters become the agent file
+    def study_questions(self, topic, n):
+        sc = {
+            "type": "object",
+            "properties": {
+                "questions": {
+                    "type": "array",
+                    "minItems": n,
+                    "maxItems": n,
+                    "items": {"type": "string", "maxLength": 300},
+                }
+            },
+            "required": ["questions"],
+            "additionalProperties": False,
+        }
+        c, _ = self.ask(
+            f"You plan a thorough study of a topic. Write exactly {n} research questions that together cover it: what it is and its main ideas, "
+            "the methods that are used and how well each works, how results are measured, what has changed lately and where it is heading, "
+            "common mistakes and risks, and what a practitioner should do. Each question is one plain sentence of at most 25 words about one "
+            "thing, names the field of the topic in so many words, so that it is understood without the topic and the other questions, can be "
+            "answered from published research, and overlaps with no other. "
+            "Reply as JSON.",
+            "Topic: " + topic,
+            60 * n + 120,
+            sc,
+            temp=0.5,
+        )
+        return json.loads(c)["questions"]
+
+    def study_chapter(self, topic, question, lines):
+        c, end = self.ask(
+            "You write one chapter of a study from the notes taken for it, in Markdown. Use the notes only. Start with a short paragraph that answers "
+            "the question. Then '## What the sources say' with the details in a few paragraphs or a list, and '## What to do with it' with 2 to 5 "
+            "practical points. End with '## Left open' if the notes leave something open. Put the number of the note behind every statement, like [3]. "
+            "No title line, no list of sources, at most 450 words." + self.GUARD,
+            f"Study: {topic}\nQuestion of this chapter: {question}\n\nNotes:\n" + "\n".join(lines),
+            900,
+            temp=0.3,
+            wait=150,  # a long piece of writing, perhaps while the heroes think too
+        )
+        if not c:
+            raise RuntimeError("empty chapter")
+        return c if end == "stop" else c.rsplit("\n", 1)[0] + "\n\n(cut short)"
+
+    def study_agent(self, topic, chapters):
+        c, end = self.ask(
+            "You write an agent file in Markdown: the standing instructions for an assistant that is to work in a field, drawn from the chapters of a "
+            "study of it. Use the chapters only. Write these parts: '## Role' (2 or 3 sentences: what the agent is for), '## What it knows' (6 to 12 "
+            "points, the most useful findings), '## How it works' (6 to 12 rules of conduct, each one something to do or to avoid), '## What to "
+            "measure' (the figures that show whether the work succeeds), and '## Open questions' (what the study could not settle). Put the number "
+            "of the chapter behind every point, like [3]. No title line, at most 600 words." + self.GUARD,
+            f"Field: {topic}\n\nChapters:\n\n" + "\n\n".join(chapters),
+            1300,
+            temp=0.3,
+            wait=150,  # a long piece of writing, perhaps while the heroes think too
+        )
+        if not c:
+            raise RuntimeError("empty agent file")
+        return c if end == "stop" else c.rsplit("\n", 1)[0] + "\n\n(cut short)"
 
     def solve(self, q, text):
         """Pip's work: one item, on its own, with none of the adventure around it. Returns (result, sure)."""

@@ -168,6 +168,18 @@ class DeskWeb:
         m = re.fullmatch(r"/desk/api/notes/(\d{1,12})", path)
         if m:
             return self.answer(h, 200, self.desk.notes(int(m[1])))
+        m = re.fullmatch(r"/desk/api/study/(\d{1,12})/([^/]{1,200})", path)
+        if m:
+            try:
+                f = self.desk.study_file(int(m[1]), urllib.parse.unquote(m[2]))
+            except Bad as e:
+                return self.answer(h, 404, dict(error=str(e)))
+            return h.reply(
+                200,
+                f.read_bytes(),
+                "text/markdown; charset=utf-8",
+                {"Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(f.name)},
+            )
         self.answer(h, 404, dict(error="Not here."))
 
     def drill(self, h, path):

@@ -17,6 +17,7 @@ from heroworld.game import eras as eras_
 from heroworld.mind import Mind
 from heroworld.desk.desk import Desk
 from heroworld.desk.health import health
+from heroworld.computer.helper import Helper
 from heroworld.computer.papers import Papers
 from heroworld.computer.data_sets import DataSets
 from heroworld.computer.elder import Elder, card_busy
@@ -83,6 +84,8 @@ class App:
             cfg["chat_asks_a_day"],
         )
         desk.model = str(cfg["mind"].get("name", ""))
+        # a bigger model on another machine of yours: takes the reading and writing of studies while it is free
+        self.helper = Helper(cfg["helper"]) if cfg["helper"].get("url") else None
         web = DeskWeb(desk, load_key(root))
         web.reels = lambda: self.game.reel_list()
         web.farm = lambda: self.game.farm_school()
