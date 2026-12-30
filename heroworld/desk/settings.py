@@ -176,6 +176,12 @@ FIELDS = [
     F("works", 6, "json", "Rules of building and long work."),
     F("eras", 6, "json", "Rules of the eras."),
     F(
+        "cataclysm",
+        6,
+        "json",
+        "The end of a world, begun on the Desk: warn_minutes, quicker and most (percent fewer deeds in the next world).",
+    ),
+    F(
         "gauges",
         7,
         "json",

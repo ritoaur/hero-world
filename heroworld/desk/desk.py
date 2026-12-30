@@ -39,6 +39,7 @@ create index if not exists j on jobs(item, state); create index if not exists n 
 WORLD = (
     "*.json",
     "*.jsonl",
+    "worlds/*/*",
     "sites.md",
     "hooks.py",
     "quests/*/*",

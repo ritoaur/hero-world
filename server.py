@@ -70,6 +70,14 @@ def main():
 
     web.again = lambda: threading.Thread(target=again, args=(web.restart.get("since"),), daemon=True).start()
 
+    def anew():
+        """A world has ended: the program starts anew, into the next one."""
+        with app.vlock:
+            web.restart.update(state="now")
+        bye()
+
+    game.anew = anew
+
     signal.signal(signal.SIGTERM, bye)
     signal.signal(signal.SIGINT, bye)
     print(f"Hero World on http://{cfg['host']}:{cfg['port']}", "(scripted)" if app.scripted else "", flush=True)

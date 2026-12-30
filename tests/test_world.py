@@ -373,7 +373,7 @@ def seen_doing():
     here = ROOT
     code = {f.name: f.read_text() for f in CODE if f.name != "startmap.py"}
     js = "".join(
-        dense_page(f) for f in ("art.js", "era1.js")
+        dense_page(f) for f in ("art.js", "era1.js", "doom.js")
     )  # dense, one statement to a line: the layout is not what is tested
     page = dense_page("game.js")
     doing = (

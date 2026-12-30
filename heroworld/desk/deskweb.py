@@ -104,6 +104,7 @@ class DeskWeb:
         self.drills = None  # the drills of the dev box: a drillbook.Book, or nothing
         self.settings = None  # the part "Settings": a settings.Panel, or nothing
         self.restart = dict(state="idle")  # idle, waiting (for a calm moment) or now
+        self.doom = None  # the game, for the end of a world
         self.again = lambda: None  # set by the game: waits for the calm moment and starts anew
 
     def session(self, until):
@@ -244,7 +245,15 @@ class DeskWeb:
                 if re.fullmatch(r"/desk/api/[a-z]+", path)
                 else None
             )
-            if not f or path == "/desk/api/mark" and not self.drills or path in SET and not self.settings:
+            if (
+                not f
+                or path == "/desk/api/mark"
+                and not self.drills
+                or path in SET
+                and not self.settings
+                or path == "/desk/api/cataclysm"
+                and not self.doom
+            ):
                 return self.answer(h, 404, dict(error="Not here."))
             self.answer(h, 200, f(b) or {})
         except (Bad, No) as e:
@@ -334,6 +343,21 @@ class DeskWeb:
             self.restart.update(state="waiting", since=time.time(), why="")
             self.again()
         return self.settings.overview(self.restart)
+
+    def do_cataclysm(self, b):
+        """The end of the world: begun at the next calm moment, or called off, which is possible until it strikes."""
+        if self.settings and self.settings.mode == "view":
+            raise Bad(settings.WHY["view"])
+        if b.get("off") is True:
+            self.doom.doom_off()
+        elif b.get("sure") is True and isinstance(b.get("kind", ""), str):
+            try:
+                self.doom.doom_begin(b.get("kind") or None)
+            except ValueError as e:
+                raise Bad(str(e))
+        else:
+            raise Bad("That request could not be understood.")
+        return dict(end=self.doom.doom_desk())
 
     def do_mark(self, b):
         """Your mark on a drill of the dev box."""

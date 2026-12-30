@@ -154,4 +154,4 @@ def age(g):
 
 def village(g):
     with g.cond:
-        return dict(coins=coins(g), merchant=merchant(g), fights=fights(g), age=age(g))
+        return dict(coins=coins(g), merchant=merchant(g), fights=fights(g), age=age(g), end=g.doom_desk())

@@ -505,9 +505,11 @@ function scene(s, P, now) {  // draws one whole screen into buf
         g, (B.plot[0] - ox) * T, (B.plot[1] - 1 - oy) * T, t, {...B, since: still ? 9 : now - B.t}, S.era ? S.era.n : 0)
   }
   /* where a villager is follows from the clock alone, so every page shows the same */
-  folk.forEach(q => folkmoot(g, q, ox, oy, still ? 0 : Date.now() / 1000, ASLEEP()));
+  const hid = !!S.doom && S.doom.stage !== "warn";  // the end of a world: everyone is in the shelter
+  folk.forEach(q => folkmoot(g, q, ox, oy, still ? 0 : Date.now() / 1000, ASLEEP() || hid));
+  doomShelter(g, S.doom, home);
   const here = Object.keys(P)
-                   .filter(n => !S.heroes[n].home && P[n].s[0] === cx && P[n].s[1] === cy)
+                   .filter(n => !hid && !S.heroes[n].home && P[n].s[0] === cx && P[n].s[1] === cy)
                    .sort((a, b) => P[a].y - P[b].y);
   here.forEach(n => {
     const h = S.heroes[n], p = P[n], X = (p.x - ox) * T, Y = (p.y - oy) * T - 3,
@@ -693,6 +695,12 @@ function frame() {
                                0;
   if (flash > 0)
     R(g, 0, 0, PW, PH, `rgba(255,255,255,${flash})`);
+  if (S.doom)
+    doomSky(g, S.doom, now, still);
+  if ($("doom").hidden !== !S.doom)
+    $("doom").hidden = !S.doom;
+  if (S.doom && $("doom").textContent !== doomWords(S.doom))
+    $("doom").textContent = doomWords(S.doom);
   $("a-Fern").textContent = land(a.s).name;
   $("a-Moss").textContent = land(b.s).name;
   $("a-Moss").hidden = one;
@@ -788,6 +796,7 @@ function bubbles(P, now) {
   for (const n in P) {
     const b = $("b-" + n), h = S.heroes[n], v = VIEW[n], zz = ASLEEP(),
           on = zz ? h.say && now - h.say_t < 60 :
+        S.doom    ? S.doom.stage === "warn" && h.say && now - h.say_t < 20 :
                     h.say && now - h.say_t < 6.5 && (S.phase === "quest" || S.phase === "roam" || S.phase === "boss") &&
             (S.mind.state !== "resting" || onSet(n));
     b.classList.toggle("dream", !!zz);
@@ -1022,10 +1031,12 @@ function words() {
           }));
   if (!q) {
     const busy = S.phase === "study" || S.phase === "gather", roam = S.phase === "roam" || S.journal.length;
-    $("tag").textContent = S.phase === "roam" ? "No quest waiting" :
-        S.boss                                ? (S.boss.practice ? "Practice fight" : "The village is under attack") :
-                                                "";
-    $("title").textContent = S.boss ? S.boss.name[0].toUpperCase() + S.boss.name.slice(1) :
+    $("tag").textContent = S.doom ? `World ${S.doom.n}` :
+        S.phase === "roam" ? "No quest waiting" :
+        S.boss             ? (S.boss.practice ? "Practice fight" : "The village is under attack") :
+                             "";
+    $("title").textContent = S.doom ? "The world is ending" :
+        S.boss                      ? S.boss.name[0].toUpperCase() + S.boss.name.slice(1) :
         ASLEEP()                    ? "Good night" :
         busy ? (Object.values(S.heroes).some(h => h.place === "library" || h.dest === "library") ?
                     "In the library" :

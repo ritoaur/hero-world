@@ -10,6 +10,7 @@ DEFAULTS = dict(
     growth={},
     works={},
     eras={},
+    cataclysm={},
     night=None,
     coins={},
     sites="",

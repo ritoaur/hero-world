@@ -30,6 +30,7 @@ unnoticed. Whatever reaches beyond the game's own folder is off until you set it
 | `ocr` | off | An OCR model that reads PDF pages from their pictures for the Markdown folder. See "Reading the pages with an OCR model". |
 | `gauges` | off | `{"url": "http://.../api/state"}`: the figures of a traffic dashboard of yours, read by the heroes. See "The gauges". |
 | `drills` | off | `{"database": "postgresql://user@host/name", "passfile": "..."}`: the store of the dev box's drills. The Desk then has a part "Dev box", where you play a drill back and mark it. The tables are in `drills.sql`; it needs `psql`. With `box` as well, drills come up in the game: see "The dev box". |
+| `cataclysm` | `{}` | `{"warn_minutes": 10, "quicker": 10, "most": 30}`: the end of a world, begun on the Desk. See "The end of a world". `{"off": true}` takes it away. |
 | `errands` | `{}` | `{"kinds": {...}, "patience": 45}`: errands that another program on this machine may ask of the heroes, see "Errands from outside". |
 | `wards`, `wards_repair`, `disks`, `ntfy`, `sites`, `sites_gate`, `practice_boss_hours` | off | Bosses, see there. `disks`: the folders whose free space a report names. |
 | `ledger` | `{}` | `{"every_minutes": 15}`: a page of what the heroes finished, see "The ledger". |
@@ -523,6 +524,17 @@ heroes settle: they learn the old skills by doing them, put up the era's buildin
 - **Settings:** `eras` in `config.json`; `{"off": true}` hides the settlement and keeps everything saved. A building or a part of the great work that is under way then waits as it is (`aside` under `works` in `journal.json`) and goes on where it stood once the ages are back.
 - **Test:** `python3 tests/test_eras.py [ground skills whole second deeds safe gates desk old_look play]`, no model needed; `second` plays both eras by script. `python3 tests/test_neighbours.py` for the peoples.
 
+## The end of a world (`cataclysm.py`)
+A world can end, and only you end it: on the Desk, in the part "Village", the card "The end of this world". The game never begins it by itself.
+- **What comes** is your choice or left open: a great flood, a wall of fire, strangers from the sky, a horde of riders, a blast brighter than the sun, a winter without end (`KINDS`). Left open, it is never the same twice in a row.
+- **The last hour.** At the next calm moment (no quest, no boss, not at night) the horn sounds. Fern and Moss ring the bell at the camp, then go round and warn everyone who lives in the land: the settlement, each neighbouring people, the old settlements. Then they write down what they have learnt, and all go to the shelter that fits what is coming: the ark, the wet cave, the burrow, the hill fort, the deep cellar, the snow house. It stands on the home screen, east of the camp. The warning lasts at least `warn_minutes`. No model is needed for any of it, and nobody has to be watching.
+- **Calling it off** is possible on the Desk until it strikes. An alarm of the real house calls it off by itself: a real outage comes first.
+- **The strike** takes the world. Its own files (`journal.json`, `atlas.json`, `coins.jsonl`, `deeds.jsonl`, `made.jsonl`, `discoveries.jsonl`) are moved whole into `worlds/<number>-<kind>/`; nothing is deleted. A new land is made from another seed around the same home, and the program starts anew by itself, the same way as a new start asked for in "Settings". The Desk with its tasks, notes and studies, the dreams, the record of real fights, the ledger and your settings stay as they are. To go back: stop the game, move the files of `worlds/<number>-<kind>/` back into the game's folder, and take the last entry out of `lore.json`.
+- **What they carry** is in `lore.json`, one entry per world: the age they had reached, the ages finished, the skills of the ages they had mastered, what they had built and invented. A copy goes to the Desk as a report, and to your note store (`store`) as a fact tagged `lore`, if there is one; the game itself reads `lore.json` alone. If the copy cannot be sent, it is tried again every ten minutes.
+- **The next world goes a little faster.** A skill of the ages they had mastered before takes one lesson fewer, and every age asks for `quicker` percent fewer points for each world lived through, `most` percent at the most (10 and 30). When the new world begins they climb out of the shelter and say what they still know, once.
+- **The page:** `static/doom.js` has, for each kind, its shelter, its signs in the sky and its strike; the state's `doom` says which kind and how far it is, and `world` counts the worlds. A new kind is an entry in `KINDS` and one in `DOOM` there; `tests/test_cataclysm.py rules` checks that both are whole.
+- **Test:** `python3 tests/test_cataclysm.py [rules whole off desk page]`, no model needed; `desk` starts the real program, ends its world and waits for it to come back in world 2.
+
 ## Nights and dreams (`night.py`)
 
 From 23:00 to 07:00 by your clock the heroes sleep in their cottages. From 22:00 they stay around home and begin no news reel. An alarm, a quest or a Desk question
@@ -650,6 +662,7 @@ for, in all and today; the last twelve lines of the coin book; the leftovers the
 piece and why (how rare, what it is made of), and what stays whatever is offered; the last twelve real fights from `sieges.jsonl` with
 what was down, how each ended and how long it took; the buildings that stand broken; and the age: deeds, land, buildings, the great work,
 lessons, and the ages before it. The Desk is behind its key, so the names of what was down are shown here; the watch page never gets them.
+One card there does change something: "The end of this world" begins a cataclysm or calls it off, see "The end of a world".
 
 Tests: `tests/test_workdirs.py` (prompts, files, doing again, the sign-in and every route without the key, the heroes' prompts). `tests/test_edges.py` starts a scripted game in a folder of its own and reads the Health tiles from it, and tries `paper_tool.py` and `check_sites.py` on stand-ins.
 
@@ -722,7 +735,7 @@ column by hand, stop the game first: `python3 -m heroworld.atlas.worldgen grow w
 
 ## Backup and restore
 With `backup_dir` set, at every start and every 6 hours two files are written to `backup_dir`, one pair per weekday: `desk-<day>.db` (the Desk) and
-`world-<day>.tar.gz` (map, journal, coins, points of the era, things made, news and sweep records, repairs, quests, results,
+`world-<day>.tar.gz` (map, journal, coins, points of the era, things made, what the heroes carried out of earlier worlds and those worlds' files, news and sweep records, repairs, quests, results,
 your settings (`config.json`, the service list, `sites.md`), `hooks.py`, the chapters and agent files of studies). A copy is read back before it replaces the last one. If the backup disk is missing, nothing is written and
 the log says "backup failed". Dream reels are copied to `dreams/` in there, each once, and stay
 after the game has dropped its own after 14 nights. Not in it: the Desk key, the news films (they are in the news archive) and the code.
@@ -788,6 +801,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 | `era2_table.py` | The second era as the engine reads it |
 | `era3_table.py` | The third era as the engine reads it |
 | `eras.py` | The eras |
+| `cataclysm.py` | The end of a world, begun on the Desk, and what the heroes carry into the next |
 | `growth.py` | The mainland grows with the village |
 | `homes.py` | Inside the cottages |
 | `husbandry.py` | The farm in Barleydown |
@@ -854,7 +868,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 
 | file | what it is |
 |---|---|
-| `static/` | the page: `art.js` draws the first lands, `era1.js` Prehistory, `era2.js` with `pieces.js` the Ancient world, `era3.js` the Middle Ages, `folk.js` with `folk_pieces.js` its other peoples, `imps.js` the dev box, `game.js` everything that moves |
+| `static/` | the page: `art.js` draws the first lands, `era1.js` Prehistory, `era2.js` with `pieces.js` the Ancient world, `era3.js` the Middle Ages, `folk.js` with `folk_pieces.js` its other peoples, `imps.js` the dev box, `doom.js` the end of a world, `game.js` everything that moves |
 | `tests/`, `tools/test.sh` | the tests; no model, card or network needed. `tests/root.py` is imported first by each: it opens the way to the code and knows the game's folder. On a machine busy with other work the tests wait longer (`patience()` in `root.py`, from the load for each processor, at most 6 times), and so does the limit of 110 seconds for a group |
 | `tools/try_farm.py` | A separate copy of the world to watch the farm grow in one sitting |
 | `tools/errand.py` | The asker's side of an errand, for a program of yours |

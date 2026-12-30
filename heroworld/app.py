@@ -124,6 +124,7 @@ class App:
             growth=cfg["growth"],
             works=cfg["works"],
             eras=cfg["eras"],
+            cataclysm=cfg["cataclysm"],
             errands=cfg["errands"],
             night=cfg["night"],
             speed=cfg["speed"],
@@ -199,6 +200,7 @@ class App:
         web.settings = Panel(root, copy.deepcopy(config.DEFAULTS), cfg, self.born)
         web.inventory = lambda: game.inventory()
         web.village = lambda: village(game)
+        web.doom = game  # the end of a world is begun and called off on the Desk
         web.gauges = lambda: game.gauges_desk()
         if cfg["drills"].get("database"):  # the dev box: its drills are looked at on the Desk
             web.drills = Book(cfg["drills"]["database"], cfg["drills"].get("passfile", ""))

@@ -9,6 +9,8 @@
 # the world as it is being lived: kept by the game, saved by its own backup
 /atlas.json
 /journal.json
+/lore.json
+/worlds/
 /coins.jsonl
 /deeds.jsonl
 /discoveries.jsonl

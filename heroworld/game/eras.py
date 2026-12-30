@@ -328,7 +328,7 @@ class Eras:
     def knows(self, k):
         return bool(
             self.era_on
-            and (self.era["learnt"].get(k, 0) >= LESSONS or any(k in ERAS[q["n"]]["learn"] for q in self.past))
+            and (self.era["learnt"].get(k, 0) >= self.lessons(k) or any(k in ERAS[q["n"]]["learn"] for q in self.past))
         )
 
     def stands(self, kind):
@@ -414,7 +414,7 @@ class Eras:
         if now - q["rest"] >= REST / self.speed:
             if not self.knows("fire"):
                 return [(f"practise {r['learn']['fire'][0]}", r["learn"]["fire"][1])]
-            begun = [k for k in r["learn"] if 0 < q["learnt"].get(k, 0) < LESSONS]
+            begun = [k for k in r["learn"] if 0 < q["learnt"].get(k, 0) < self.lessons(k)]
             ready = [
                 k
                 for k, v in r["build"].items()
@@ -447,7 +447,7 @@ class Eras:
             r
             and self.base()
             and not self.era["ended"]
-            and self.score() >= r["deeds"]
+            and self.score() >= self.deeds_needed(r)
             and self.done_builds() >= r["stand"]
             and self.era["stones"] >= r["great"][1]
             and self.era_full()
@@ -559,12 +559,13 @@ class Eras:
             self.toil(h, "practising", 8, what, stages, 35)
             self.spend(h, 5, 3)
             with self.cond:
-                q["learnt"][skill] = n = min(LESSONS, q["learnt"].get(skill, 0) + 1)
-                won = n == LESSONS and not q.get("won_" + skill)
+                of = self.lessons(skill)  # one fewer for what they had mastered in a world before
+                q["learnt"][skill] = n = min(of, q["learnt"].get(skill, 0) + 1)
+                won = n == of and not q.get("won_" + skill)
                 if won:
                     self.step_done()
-            if n < LESSONS:
-                self.tell(h, f"practised {what}: {n} of {LESSONS}")
+            if n < of:
+                self.tell(h, f"practised {what}: {n} of {of}" + (", and it comes back quickly" if of < LESSONS else ""))
             else:
                 self.tell(h, f"has mastered {what}: {good}!", "win")
                 self.did("discover", h, at, what, 1)
@@ -759,7 +760,7 @@ class Eras:
             n=q["n"],
             name=r["name"],
             deeds=self.score(),
-            need=r["deeds"],
+            need=self.deeds_needed(r),
             areas=len(self.era_areas()),
             of=r["areas"],
             stand=self.done_builds(),
@@ -770,7 +771,7 @@ class Eras:
             place=q["place"],
             area=q["area"],
             drum=q["drum"],
-            skills=[dict(name=v[0], n=q["learnt"].get(k, 0), of=LESSONS) for k, v in r["learn"].items()],
+            skills=[dict(name=v[0], n=q["learnt"].get(k, 0), of=self.lessons(k)) for k, v in r["learn"].items()],
             ended=bool(q["ended"]),
             feast=self.feast_time(),
             last=not ready(q["n"] + 1),

@@ -1233,6 +1233,7 @@ const DEED = {
   small: "Small things",
   gauges: "Gauges checked"
 };
+let endKey = "", endKind = "";
 function village() {
   const V = A.village;
   if (!V) {
@@ -1353,7 +1354,82 @@ function village() {
                      "Before it: " +
                          G.past.map(q => `${q.name}, settled at the ${q.place} (began ${when(q.began)})`).join("; ") +
                          ".")) :
-          card("The age", el("p", "hint", "No age has begun yet.")))
+          card("The age", el("p", "hint", "No age has begun yet.")));
+  // the end of this world: the one thing in this part that changes anything
+  const E = V.end, key = JSON.stringify(E);
+  if (key === endKey)
+    return;
+  endKey = key;
+  if (!E || !E.on) {
+    $("vil-end").replaceChildren();
+    return
+  }
+  const ask = async b => {
+    try {
+      A.village.end = (await api("cataclysm", b)).end;
+      village()
+    } catch (e) {
+      alert(e.message)
+    }
+  }, kind = E.kinds.find(k => k.key === E.kind), button = (t, f, c) => {
+    const b = el("button", c || "", t);
+    b.type = "button";
+    b.onclick = f;
+    return b
+  }, parts = [];
+  parts.push(
+      el("p", "",
+         `This is world ${
+             E.world}. A cataclysm ends it: Fern and Moss warn everyone, write down what they have learnt and ` +
+             `take shelter, and then the world is gone. They wake in a new land and still know what they knew, so ` +
+             `every age asks for ${E.next} percent fewer points` +
+             (E.quicker && E.quicker !== E.next ? ` (now ${E.quicker})` :
+                  E.quicker ? " (as now)" :
+                              "") +
+             ` and a skill they had mastered takes one lesson fewer.`));
+  parts.push(
+      el("p", "hint",
+         `Nothing is deleted: the world's files are moved into the folder "worlds" in the game's folder. ` +
+             `The Desk, the dreams and the ledger stay. The game starts anew when it strikes.`));
+  if (E.state === "idle") {
+    const s = el("select");
+    s.append(new Option("Whatever comes", ""), ...E.kinds.map(k => new Option(cap(k.name) + ": " + k.shelter, k.key)));
+    s.value = endKind;
+    s.onchange = () => {
+      endKind = s.value
+    };
+    const row = el("p", "");
+    row.append(
+        s, " ", button("Begin the cataclysm", () => {
+          const k = E.kinds.find(x => x.key === s.value);
+          confirm(
+              `End world ${E.world} with ${k ? k.name : "whatever comes"}? The warning lasts at least ${E.warn} ` +
+              `minutes, and until it strikes you can call it off here.`) &&
+              ask({sure: true, kind: s.value})
+        }, "go"));
+    parts.push(row);
+    E.note && parts.push(el("p", "hint", E.note))
+  } else {
+    const say = {
+      waiting: `Asked for: ${kind.name}. It begins at the next calm moment` + (E.why ? ` (now ${E.why}).` : "."),
+      warn: `${kind.coming}. Fern and Moss are warning everyone; the shelter is ${kind.shelter}. ` +
+          `It strikes no sooner than ${when(E.until)}.`,
+      shelter: `Everyone is in ${kind.shelter}. It strikes in a moment.`,
+      strike: `It strikes: ${kind.name}. This world is ending.`,
+      over: `World ${E.world - 1} is gone. The game is starting anew.`
+    }[E.state];
+    parts.push(el("p", "", say));
+    ["waiting", "warn", "shelter"].includes(E.state) && parts.push(button("Call it off", () => ask({off: true})))
+  }
+  E.worlds.length &&
+      parts.push(table(
+          ["World", "Ended with", "On", "They had reached", "Skills carried out", "Copy on the Desk"],
+          E.worlds.map(
+              w =>
+                  [w.n, cap(w.name), when(w.t), w.age || "no age", w.skills.join(", ") || "none",
+                   w.sent ? "yes" : "not yet"]),
+          ""));
+  $("vil-end").replaceChildren(card("The end of this world", ...parts))
 }
 show(view);
 load();

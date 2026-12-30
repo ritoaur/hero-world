@@ -12,6 +12,7 @@ from heroworld.atlas import land
 from heroworld.atlas.land import LAND, SPOTS, SCREENS, NEAR, FAR, route, area_at, neighbours
 from heroworld.game.wild import Wild
 from heroworld.game.boss import Boss
+from heroworld.game.cataclysm import Cataclysm
 from heroworld.dreams.night import Night
 from heroworld.dreams.dreamreel import Reel
 
@@ -60,7 +61,7 @@ def check_quest(q):
     return q
 
 
-class Game(Wild, Boss, Night, Reel):
+class Game(Wild, Boss, Night, Reel, Cataclysm):
     def __init__(
         self,
         root,
@@ -87,6 +88,7 @@ class Game(Wild, Boss, Night, Reel):
         gauges=None,
         devbox=None,
         errands=None,
+        cataclysm=None,
     ):
         self.root, self.brain, self.nudger, self.speed, self.save = Path(root), brain, nudger, speed, save
         self.rng = random.Random(seed)
@@ -145,6 +147,7 @@ class Game(Wild, Boss, Night, Reel):
         self.growth_config = growth
         self.works_config = works
         self.era_config = eras
+        self.doom_setup(cataclysm)  # first: the ages ask it what the heroes remember
         self.wild_setup(saved)
         self.purse_setup(saved, coins)
         self.sweep_setup(broom)
@@ -711,8 +714,14 @@ class Game(Wild, Boss, Night, Reel):
             self.phase = "roam"
         self.tell("Quest board", "No quest waiting. The heroes go exploring", "note")
         spent, last = 0, time.time()
+        self.doom_wake()
         while (
-            not self.stop and not self.inbox() and not self.urgent() and not self.alarm() and not self.want_practice()
+            not self.stop
+            and not self.inbox()
+            and not self.urgent()
+            and not self.alarm()
+            and not self.want_practice()
+            and not self.doom_due()
         ):
             time.sleep(min(1, 60 / self.speed))
             now = time.time()
@@ -777,7 +786,7 @@ class Game(Wild, Boss, Night, Reel):
         with self.cond:
             self.phase = "study"
             self.touch()
-        while not self.stop and self.urgent() and not self.inbox() and not self.alarm():
+        while not self.stop and self.urgent() and not self.inbox() and not self.alarm() and not self.doom_due():
             time.sleep(min(0.5, 30 / self.speed))
         if not self.urgent():
             self.tell("Quest board", "All read. The heroes close their books", "note")
@@ -849,6 +858,9 @@ class Game(Wild, Boss, Night, Reel):
             if self.night_due() and self.roam_minutes != 0 and not self.woken():
                 self.night()
                 continue
+            if self.doom_due() and not self.night_due() and not self.alarm():
+                self.cataclysm()  # asked for on the Desk: it needs no model, and nobody has to be watching
+                continue
             if not may_run():
                 time.sleep(0.5)
                 continue
@@ -871,6 +883,7 @@ class Game(Wild, Boss, Night, Reel):
                     or self.alarm()
                     or self.night_due()
                     or self.want_practice()
+                    or self.doom_due()
                     or self.urgent()
                     and not self.inbox()
                 ):
@@ -941,6 +954,8 @@ class Game(Wild, Boss, Night, Reel):
                 devbox=self.box_state(),
                 news=self.news_state(),
                 boss=self.boss_state(),
+                doom=self.doom_state(),
+                world=len(self.lore) + 1,
                 wreck=self.wreck_state(),
                 slain=self.slain,
                 camps=[dict(c, cold=c["until"] <= time.time()) for c in self.camps.values()],
