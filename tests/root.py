@@ -1,12 +1,21 @@
 """For the tests: import this first. It opens the way to the game's code from wherever a test is run, and knows where
 the game's folder and its files are."""
 
-import fnmatch, shutil, sys
+import fnmatch, os, shutil, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "tests")) if p not in sys.path]
 CODE = [ROOT / "server.py", *sorted(f for f in (ROOT / "heroworld").rglob("*.py") if f.name != "__init__.py")]
+
+
+def patience(most=6):
+    """How many times longer than usual things take on this machine right now: 1 when it is calm, more when other work has
+    its processors overbooked (the load of the last minute, for each processor). For tests that wait on the clock."""
+    try:
+        return min(most, max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1)))
+    except (AttributeError, OSError):
+        return 1.0
 
 
 def code_file(name):

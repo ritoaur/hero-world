@@ -1,6 +1,6 @@
 """The news studio, with a stand-in run that grows step by step.   python3 tests/test_studio.py [group ...]"""
 
-from root import ROOT  # first: the way to the game's code
+from root import ROOT, patience  # first: the way to the game's code
 import os, json, struct, sys, threading, time, zlib
 from pathlib import Path
 from heroworld.atlas import startmap  # first: the tests do not depend on how far the world has grown
@@ -317,7 +317,10 @@ def harmless():
 
 
 class SlowPress(FakePress):
-    """A run that takes its time and writes the same files as the real one."""
+    """A run that takes its time and writes the same files as the real one. On a busy machine it takes longer, as a real run
+    would: the studio looks in on it now and then, and must not be outrun by a clock that knows nothing of the load."""
+
+    pace = 1
 
     def make(s, a, prep=None):
         run = super().make(a, prep)
@@ -327,7 +330,7 @@ class SlowPress(FakePress):
         return run
 
     def status(s, run):
-        t = (time.time() - s.t0) / 0.25
+        t = (time.time() - s.t0) / (0.25 * s.pace)
         k = min(8, int(t))
         d = s.out / run
         for i in range(min(5, k + 1)):
@@ -345,6 +348,8 @@ def play(secs=50):
     g, r, p, c = make(press=None)
     g.phase = "rest"
     p = SlowPress(r / "out")
+    p.pace = patience()
+    secs *= p.pace
     g.press = p
     g.roam_minutes = 1e9
     g.a_day = 2
@@ -353,6 +358,15 @@ def play(secs=50):
     shutil.copy(ROOT / "practice.json", r)
     del g.nap
     seen, doing, both = [], set(), 0
+    # every step, written down where the studio sets it: looking at the state now and then can miss a short one
+    scene, scene_end = g.scene, g.scene_end
+
+    def note(step):
+        if step and (not seen or seen[-1] != step):
+            seen.append(step)
+
+    g.scene = lambda step, **k: (note(step), scene(step, **k))[1]
+    g.scene_end = lambda step=None: (note(step), scene_end(step))[1]
     ts = [
         threading.Thread(target=f, args=a, daemon=True)
         for f, a in ((g.hero_loop, (F,)), (g.hero_loop, (M,)), (g.direct, ()), (g.news_loop, ()))
@@ -363,8 +377,6 @@ def play(secs=50):
         s = json.loads(json.dumps(g.state()))
         n = s["news"]["set"]
         on = [h for h in HEROES if s["heroes"][h]["set"]]
-        if n and (not seen or seen[-1] != n["step"]):
-            seen.append(n["step"])
         if n and len(on) == 2:
             both += 1
             doing |= {s["heroes"][h]["doing"] for h in on}

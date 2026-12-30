@@ -748,7 +748,9 @@ def play(real=True, gear=True, late=False, asleep=False):
     assert any("trophy" in k for k in g.shelf)
     assert json.loads((root / "journal.json").read_text())["world"]["slain"] == g.slain
     assert (len(h.restarts()) == 1) if real else not h.restarts()
-    struck = [f["text"] for f in g.feed if "kiln" in f["text"]]
+    # what the raid and the repair said about the kiln; a rune found on it, say, is another matter
+    raid = ("cracked", "smoking", "rubble", "can be repaired", "raised the walls", "stands again")
+    struck = [f["text"] for f in g.feed if "kiln" in f["text"] and any(w in f["text"] for w in raid)]
     print("  the kiln:", struck)
     # won: what it broke can be repaired by hand from now on; nothing stands again by itself
     assert all(e["free"] for e in g.wreck.values()) and g.state()["wreck"] == g.wreck_state()

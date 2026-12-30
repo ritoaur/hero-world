@@ -847,7 +847,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 | file | what it is |
 |---|---|
 | `static/` | the page: `art.js` draws the first lands, `era1.js` Prehistory, `era2.js` with `pieces.js` the Ancient world, `era3.js` the Middle Ages, `folk.js` with `folk_pieces.js` its other peoples, `imps.js` the dev box, `game.js` everything that moves |
-| `tests/`, `tools/test.sh` | the tests; no model, card or network needed. `tests/root.py` is imported first by each: it opens the way to the code and knows the game's folder |
+| `tests/`, `tools/test.sh` | the tests; no model, card or network needed. `tests/root.py` is imported first by each: it opens the way to the code and knows the game's folder. On a machine busy with other work the tests wait longer (`patience()` in `root.py`, from the load for each processor, at most 6 times), and so does the limit of 110 seconds for a group |
 | `tools/try_farm.py` | A separate copy of the world to watch the farm grow in one sitting |
 | `tools/errand.py` | The asker's side of an errand, for a program of yours |
 | `tools/format.sh` | lays all the code out the same way after a change, lines up to 120 characters: the Python with `ruff` (`ruff.toml`), the page's scripts with `clang-format` (`.clang-format`), the style sheets with `tools/format_css.py`, the two pages with `tools/format_html.py`. A page's layout leans on its sheet (what is a block, flex or grid there), so run it again after changing `display` in a sheet |

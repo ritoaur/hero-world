@@ -1,6 +1,6 @@
 """The sweep, on stand-in files only.   python3 tests/test_sweep.py [group ...]"""
 
-from root import ROOT  # first: the way to the game's code
+from root import ROOT, patience  # first: the way to the game's code
 import json, os, shutil, sys, tempfile, threading, time
 from pathlib import Path
 from heroworld.atlas import startmap  # first: the tests do not depend on how far the world has grown
@@ -218,7 +218,7 @@ def play(mode="report", secs=25):
     for x in ts:
         x.start()
     t0 = time.time()
-    while time.time() - t0 < secs and not told:
+    while time.time() - t0 < secs * patience() and not told:
         s = json.dumps(g.state())
         assert str(r) not in s
         time.sleep(0.01)

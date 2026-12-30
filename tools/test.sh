@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Every test, all at once, each group in a process of its own; about a minute. tools/test.sh eras night  runs only those suites.
 cd "$(dirname "$0")/.." || exit 1
-out=$(mktemp -d); limit=${LIMIT:-110}; want=" $* "
+out=$(mktemp -d); want=" $* "
+# a group may take 110 seconds; on a machine busy with other work, as many times longer as it is overbooked (at most 6 times)
+limit=${LIMIT:-$(python3 -B -c "import sys; sys.path[:0] = ['tests']; import root; print(int(110 * root.patience()))")}
 had=1; [ -e atlas.json ] || { had=0; python3 -B -m heroworld.atlas.worldgen > /dev/null; }      # the tests need a map; one made only for them does not stay (see the end)
 run() { # suite, group
   if [ "$want" != "  " ] && [[ "$want" != *" $1 "* ]]; then return; fi
