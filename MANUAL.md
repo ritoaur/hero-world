@@ -605,10 +605,16 @@ The model picks among the steps on offer and writes one guess about the log for 
 runs from the ruins to a building on the home screen, the nearest first, and strikes it: cracked walls, then smoke, then rubble, then on
 to the next; three buildings at most, five for the bigger boss. So a short outage costs a few cracks and a long one leaves ruins. The
 heroes' cottages and the garden are spared, and practice bosses break nothing. This is a sight and a record, not a rule: the buildings
-keep working, nothing is asked of the heroes, and no repair is slowed by it. The record is kept in `journal.json` (`world.wreck`: the
-building's number, how bad, when, and from which fight). Today a win lets everything from that fight stand again, and what a boss broke
-before it got away stands again once that service works; `wreck_lift` in `heroworld/game/boss.py` is the one place where rebuilding by
-hand would start. The watch page gets only numbers (`wreck`, and the boss's `raid`), never the name of a service.
+keep working, nothing is a must for the heroes, and no repair of a service is slowed by it. The record is kept in `journal.json`
+(`world.wreck`: the building's number, how bad, when, from which fight, and `free`: whether it can be repaired yet).
+
+**Repairing it.** Nothing stands again by itself. After a win, everything from that fight can be repaired; what a boss broke before it
+got away can be repaired once that service works. The village bell says so. From then on a hero at the camp finds "repair the kiln"
+among the things to do, the worst building first: one step takes rubble to smoking, the next to cracked, the last makes it whole,
+and a building that stands again counts as a small deed. Both may work on the same one. It costs a little energy and no goods, and
+it is offered, never demanded: a village can stay in ruins for as long as the heroes have other things in mind. A building struck
+again in a new fight waits until that fight is settled too. The code is `repair_*` in `heroworld/game/boss.py`.
+The watch page gets only numbers (`wreck`, and the boss's `raid`), never the name of a service.
 
 **Pages on other servers.** `sites.py` asks for public pages of yours every 5 minutes by the rules in a file like `sites.example.md`
 (`"sites": "sites.md"`), which only you edit; a changed file is read at the next round, and one with a mistake in it leaves the last good rules

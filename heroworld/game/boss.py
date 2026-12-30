@@ -3,8 +3,10 @@ service works again. Practice bosses touch nothing. Gear decides how a fight fee
 
 While a real boss stands it raids the village: every few seconds it breaks away from the ruins and strikes a building on the
 home screen, the nearest first. Each strike is written down in `wreck` (which building, how badly, from which fight) and kept
-over a restart. A win lifts what that fight broke; after a retreat it stays until the service works again. Nothing here slows
-a repair or asks anything of the heroes: the buildings keep working, only their look changes."""
+over a restart. Nothing stands again by itself. Once the fight is won, or the service works again after a retreat, what was
+broken can be repaired by hand: a hero at the camp takes one building a step back at a time, from rubble to smoking to cracked
+to whole. Nothing here slows a repair of the service or is a must for the heroes: the buildings keep working, only their look
+changes, and repairing them is one more thing they may choose."""
 
 import time
 
@@ -38,6 +40,12 @@ RAID_BIG = dict(first=6, every=8, most=5)  # a boss that harms more than one ser
 STRUCK = ("cracked the walls of the {}", "set the {} smoking", "left the {} in rubble")
 SPOT = (6, 20)  # the ruins on the home screen, in tiles
 SPARED = ("cottage", "garden")  # nobody's home is struck, and a field has no walls to break
+REPAIR = (14, 8, 3)  # one step of repairing a building: seconds, energy, food
+REPAIRED = (  # by how bad it was before the step
+    "patched the last cracks: the {} stands again",
+    "put out the smoke and raised the walls of the {}",
+    "cleared the rubble of the {}",
+)
 
 
 class Boss:
@@ -47,14 +55,16 @@ class Boss:
         self.wards, self.foe, self.practice_hours, self.trained = wards, None, practice_hours, time.time()
         self.slain = saved.get("slain", 0)
         self.wreck, self.wreck_t = {}, 0
-        for n, e in (saved.get("wreck") or {}).items():  # {"number of the building": level, t, ward}
+        for n, e in (saved.get("wreck") or {}).items():  # {"number of the building": level, t, ward, free}
             if (
                 isinstance(e, dict)
                 and e.get("level") in range(1, RUBBLE + 1)
                 and isinstance(e.get("ward"), dict)
                 and isinstance(e["ward"].get("key"), str)
             ):
-                self.wreck[str(n)] = dict(level=e["level"], t=float(e.get("t") or 0), ward=e["ward"])
+                self.wreck[str(n)] = dict(
+                    level=e["level"], t=float(e.get("t") or 0), ward=e["ward"], free=e.get("free") is True
+                )
 
     def alarm(self):
         return bool(self.wards and self.wards.siege)
@@ -208,32 +218,94 @@ class Boss:
                 level=min(RUBBLE, e["level"] + 1),
                 t=time.time(),
                 ward=dict(key=w["key"], kind=w["kind"], pages=list(w.get("pages", ()))),
+                free=False,  # struck again while it was being repaired: that waits until this fight is settled too
             )
             self.raid_plan(f, "every")
         self.tell(f["name"][0].upper() + f["name"][1:], STRUCK[e["level"] - 1].format(r["kind"]), "note")
 
-    def wreck_lift(self, which):
-        """Those buildings stand again. Today that happens by itself; rebuilding by hand would start from here."""
+    def wreck_free(self, which):
+        """The boss has no hold on those buildings any more: from now on they can be repaired by hand. A record of a
+        building that is no longer there is dropped."""
         with self.cond:
-            up = [n for n, e in self.wreck.items() if which(e)]
-            kinds = [b["kind"] for b in self.built if str(b.get("n")) in up]
+            here = {str(b["n"]): b["kind"] for b in self.built if "n" in b}
+            up = [n for n, e in self.wreck.items() if not e["free"] and which(e)]
             for n in up:
-                del self.wreck[n]
-        if up:
+                if n in here:
+                    self.wreck[n]["free"] = True
+                else:
+                    del self.wreck[n]
+            kinds = [here[n] for n in up if n in here]
+        if kinds:
             self.tell(
                 "Village bell",
-                "What was broken stands again" + (": the " + ", the ".join(dict.fromkeys(kinds)) if kinds else ""),
+                "The danger is over. What was broken can be repaired now: the " + ", the ".join(dict.fromkeys(kinds)),
                 "note",
             )
+        if up:
             self.keep_journal()
 
     def wreck_look(self):
-        """Called again and again: what a boss broke before it got away stands again once that service works."""
-        if not self.wreck or self.foe or time.time() - self.wreck_t < 30 / self.speed:
+        """Called again and again: what a boss broke before it got away can be repaired once that service works."""
+        if self.foe or all(e["free"] for e in self.wreck.values()) or time.time() - self.wreck_t < 30 / self.speed:
             return
         self.wreck_t = time.time()
         down = lambda e: self.wards.down(**e["ward"]) if self.wards else False
-        self.wreck_lift(lambda e: down(e) is False)
+        self.wreck_free(lambda e: down(e) is False)
+
+    # --- repairing by hand, while they roam -----------------------------------------------------
+    def repair_todo(self):
+        """What can be repaired now, the worst first: (number of the building, its kind, how bad it is)."""
+        here = {str(b["n"]): b["kind"] for b in self.built if "n" in b}
+        return sorted(
+            ((int(n), here[n], e["level"]) for n, e in self.wreck.items() if e["free"] and n in here),
+            key=lambda x: (-x[2], x[0]),
+        )
+
+    def repair_options(self, h, at):
+        if at != "camp" or self.weary(h):
+            return []
+        return [f"repair the {k}" for _, k, _ in self.repair_todo()[:1]]  # both may work on the same one
+
+    def repair_goals(self, h):
+        return ["camp"] if self.repair_todo() else []
+
+    def repair_view(self, h):
+        kinds = list(dict.fromkeys(k for _, k, _ in self.repair_todo()))
+        if not kinds:
+            return ""
+        return (
+            f" The last boss fight left the {', the '.join(kinds)} broken. "
+            f"{'It' if len(kinds) == 1 else 'They'} can be repaired at the camp, a step at a time, whenever you like."
+        )
+
+    def repair_do(self, h, a):
+        if not a.startswith("repair the "):
+            return False
+        kind = a[11:]
+        with self.cond:
+            x = next((x for x in self.repair_todo() if x[1] == kind and self.h[h]["place"] == "camp"), None)
+        if not x:
+            self.tell(h, f"wanted to repair the {kind}, but there was nothing left to do", "fail")
+            return True
+        n = str(x[0])
+        self.busy_for(h, "building", REPAIR[0])
+        with self.cond:
+            e = self.wreck.get(n)
+            was = e["level"] if e and e["free"] else 0
+            if was:
+                e.update(level=was - 1, t=time.time())
+                if not e["level"]:
+                    del self.wreck[n]
+        if not e:  # the partner was quicker with the last step
+            self.tell(h, f"lent a hand at the {kind}, and it was done")
+        elif not was:  # struck again meanwhile: that step is lost, and it waits until the new fight is settled
+            self.tell(h, f"had to leave the {kind}: it was struck again", "fail")
+        else:
+            self.spend(h, *REPAIR[1:])
+            self.tell(h, REPAIRED[was - 1].format(kind), progress=True)
+            if was == 1:
+                self.deed("small", f"rebuilt-{n}-{int(time.time())}")
+        return True
 
     def wreck_state(self):
         """For the watch page: the number of each broken building and how bad it is. No names of services."""
@@ -308,9 +380,9 @@ class Boss:
             if over == "won":
                 self.things.add(SHELF, dict(kind=f"{n.removeprefix('the ')} trophy"))
         if over == "won" and not practice:
-            self.wreck_lift(
+            self.wreck_free(
                 lambda e: e["ward"]["key"] == s["ward"]["key"]
-            )  # the realm is safe: what it broke stands again
+            )  # the realm is safe: what it broke can be repaired
         self.tell(
             "Village bell",
             f"{n[0].upper() + n[1:]} "

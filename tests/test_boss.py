@@ -462,8 +462,80 @@ def put(g, kind, plot):
     return b
 
 
+def repair(g, kiln, store, bench):
+    """What a boss broke is repaired by hand at the camp, one step at a time, by whoever likes to."""
+    took = []
+    g.busy_for = lambda h, doing, s: took.append((h, doing, s))
+    lv = lambda b: g.wreck.get(str(b["n"]), {}).get("level", 0)
+    for h in g.h:
+        g.h[h].update(place="pond", energy=90, food=90)
+    assert g.repair_options("Fern", "pond") == [] and g.repair_goals("Fern") == ["camp"]
+    assert "the kiln, the storehouse, the workbench broken" in g.repair_view(
+        "Fern"
+    ) and "whenever you like" in g.repair_view("Fern")
+    assert g.repair_do("Fern", "repair the kiln") and g.feed[-1]["kind"] == "fail" and lv(kiln) == 3  # not from afar
+    assert not g.repair_do("Fern", "mend the tools")  # not ours
+    g.h["Fern"]["place"] = g.h["Moss"]["place"] = "camp"
+    was, g.phase = g.phase, "roam"  # it is offered while they roam, among everything else there is to do
+    assert g.repair_options("Fern", "camp") == ["repair the kiln"] and "repair the kiln" in g.options("Fern")
+    assert "can be repaired at the camp" in g.wild_view("Fern")
+    e0 = g.h["Fern"]["energy"]
+    g.perform("Fern", "repair the kiln")
+    assert (
+        lv(kiln) == 2 and g.feed[-1]["text"] == "cleared the rubble of the kiln" and took == [("Fern", "building", 14)]
+    )
+    assert g.h["Fern"]["energy"] < e0 and g.wreck_state()[0] == [kiln["n"], 2]
+    assert g.repair_options("Moss", "camp") == ["repair the storehouse"]  # the worst first
+    g.h["Moss"]["energy"] = 5
+    assert g.weary("Moss") and g.repair_options("Moss", "camp") == []  # a tired hero is not asked
+    g.h["Moss"]["energy"] = 90
+    for b in (store, bench):
+        g.repair_do("Moss", f"repair the {b['kind']}")
+    assert [lv(kiln), lv(store), lv(bench)] == [2, 2, 2]
+    g.repair_do("Fern", "repair the kiln")
+    assert lv(kiln) == 1 and "raised the walls of the kiln" in g.feed[-1]["text"]
+    deeds = []
+    g.deed = lambda kind, id: deeds.append((kind, id))  # a small deed, once the building stands again and not before
+    g.perform("Fern", "repair the kiln")  # as a hero's turn does it: the record is written down right away
+    assert str(kiln["n"]) not in g.wreck and g.feed[-1]["text"] == "patched the last cracks: the kiln stands again"
+    assert len(deeds) == 1 and deeds[0][0] == "small" and deeds[0][1].startswith(f"rebuilt-{kiln['n']}-")
+    assert json.loads((g.root / "journal.json").read_text())["world"]["wreck"].keys() == g.wreck.keys()
+    # struck again while a hero is at it: that step is lost, and it waits until the new fight is settled
+    g.busy_for = lambda h, doing, s: g.wreck[str(store["n"])].update(level=3, free=False)
+    g.repair_do("Fern", "repair the storehouse")
+    assert lv(store) == 3 and "struck again" in g.feed[-1]["text"] and g.feed[-1]["kind"] == "fail"
+    assert g.repair_options("Fern", "camp") == ["repair the workbench"] and "storehouse" not in g.repair_view("Fern")
+
+    def stopped(*a):
+        raise KeyboardInterrupt
+
+    g.busy_for = stopped
+    try:
+        g.repair_do("Fern", "repair the workbench")
+    except KeyboardInterrupt:
+        pass
+    assert lv(bench) == 2  # broken off: nothing is counted
+    # both may work on the same building; if the partner finishes it first, the other one just lent a hand
+    g.wreck[str(bench["n"])]["level"] = 1
+    g.busy_for = lambda h, doing, s: h == "Fern" and g.repair_do("Moss", "repair the workbench")
+    g.repair_do("Fern", "repair the workbench")
+    assert (
+        lv(bench) == 0
+        and g.feed[-1]["text"] == "lent a hand at the workbench, and it was done"
+        and g.feed[-1]["who"] == "Fern"
+    )
+    assert "stands again" in g.feed[-2]["text"] and g.feed[-2]["who"] == "Moss" and len(deeds) == 2
+    g.busy_for = lambda *a: None
+    while g.repair_todo():
+        g.repair_do("Moss", g.repair_options("Moss", "camp")[0])
+    assert list(g.wreck) == [str(store["n"])] and g.repair_goals("Moss") == [] and g.repair_view("Moss") == ""
+    del g.wreck[str(store["n"])]
+    del g.busy_for, g.deed
+    g.phase = was
+
+
 def raid():
-    """A real boss breaks buildings, nearest to the ruins first; a win or a working service lets them stand again."""
+    """A real boss breaks buildings, nearest to the ruins first; after a win or once the service works they can be repaired by hand."""
     w, h, d, t, _ = make()
     root = Path(tempfile.mkdtemp())
     shutil.copy(ROOT / "practice.json", root)
@@ -542,13 +614,24 @@ def raid():
     g.wreck_t = 0
     g.wreck_look()
     assert not w.ailing(1000)
-    assert not g.wreck and g.feed[-1]["text"] == "What was broken stands again: the kiln, the storehouse, the workbench"
-    assert json.loads((root / "journal.json").read_text())["world"]["wreck"] == {}
-    # a service that is no longer watched holds nothing down; one broken record in the file is left out
-    g.wreck = {"7": dict(level=2, t=1.0, ward=dict(key="gone", kind="unit", pages=[]))}
+    # the service works again: nothing stands again by itself, but now it can be repaired, and that is said once
+    said = "The danger is over. What was broken can be repaired now: the kiln, the storehouse, the workbench"
+    assert len(g.wreck) == 3 and all(e["free"] for e in g.wreck.values()) and g.feed[-1]["text"] == said
+    assert json.loads((root / "journal.json").read_text())["world"]["wreck"] == g.wreck
+    assert Game(root, Script(), Script(), speed=1, seed=4, desk=d, wards=w).wreck == g.wreck  # kept over a restart
+    n = len(g.feed)
     g.wreck_t = 0
     g.wreck_look()
-    assert not g.wreck
+    assert len(g.feed) == n
+    repair(g, kiln, store, bench)
+    # a service that is no longer watched holds nothing down, and a record of a building that is gone is dropped
+    g.wreck = {
+        "9999": dict(level=2, t=1.0, ward=dict(key="gone", kind="unit", pages=[]), free=False),
+        str(far["n"]): dict(level=1, t=1.0, ward=dict(key="gone", kind="unit", pages=[]), free=False),
+    }
+    g.wreck_t = 0
+    g.wreck_look()
+    assert list(g.wreck) == [str(far["n"])] and g.wreck[str(far["n"])]["free"] and "the forge" in g.feed[-1]["text"]
     (root / "journal.json").write_text(
         json.dumps(
             dict(
@@ -560,7 +643,10 @@ def raid():
             )
         )
     )
-    assert list(Game(root, Script(), Script(), speed=1, seed=4, desk=d, wards=w).wreck) == ["5"]
+    old = Game(root, Script(), Script(), speed=1, seed=4, desk=d, wards=w).wreck
+    assert (
+        list(old) == ["5"] and old["5"]["free"] is False
+    )  # a record from before repairs by hand: freed at the next look
 
 
 def aside():
@@ -664,8 +750,12 @@ def play(real=True, gear=True, late=False, asleep=False):
     assert (len(h.restarts()) == 1) if real else not h.restarts()
     struck = [f["text"] for f in g.feed if "kiln" in f["text"]]
     print("  the kiln:", struck)
-    assert not g.wreck and g.state()["wreck"] == []  # won: what it broke stands again
-    assert not struck or (real and struck[-1] == "What was broken stands again: the kiln")
+    # won: what it broke can be repaired by hand from now on; nothing stands again by itself
+    assert all(e["free"] for e in g.wreck.values()) and g.state()["wreck"] == g.wreck_state()
+    assert bool(g.wreck) == any(
+        "cracked" in x or "smoking" in x or "rubble" in x for x in struck
+    ) or "stands again" in str(struck)
+    assert not struck or (real and "The danger is over. What was broken can be repaired now: the kiln" in struck)
 
 
 T = dict(

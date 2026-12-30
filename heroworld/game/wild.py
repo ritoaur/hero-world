@@ -217,6 +217,7 @@ class Wild(Craft, DevBox):
             + self.gauges_options(h, at)
             + self.box_options(h, at)
             + self.news_options(h, at)
+            + self.repair_options(h, at)
         )
         if (
             self.desk
@@ -272,6 +273,7 @@ class Wild(Craft, DevBox):
                 + self.box_goals(h)
                 + self.news_goals(h)
                 + (self.tidy_goals(h) if not self.tidying() else [])
+                + self.repair_goals(h)
             )
         fit = self.desk and me["energy"] > 25 and me["food"] > 25
         if fit and self.desk.n_look and self.screen is None and at != (self.study_place() or "camp"):
@@ -330,6 +332,7 @@ class Wild(Craft, DevBox):
             + self.box_view(h)
             + self.news_view(h)
             + self.tidy_view(h)
+            + self.repair_view(h)
         )
         if "invent something for this place" in opts:
             t += " You have an idea for something this place could use, and there is enough in the pack for it."
@@ -520,6 +523,7 @@ class Wild(Craft, DevBox):
             or self.box_do(h, a)
             or self.news_do(h, a)
             or self.dream_do(h, a)
+            or self.repair_do(h, a)
         ):
             pass
         elif a == "read a while":
