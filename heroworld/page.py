@@ -42,6 +42,7 @@ class Page(BaseHTTPRequestHandler):
         "/folk.js": ("folk.js", "text/javascript; charset=utf-8"),
         "/imps.js": ("imps.js", "text/javascript; charset=utf-8"),
         "/doom.js": ("doom.js", "text/javascript; charset=utf-8"),
+        "/villagers.js": ("villagers.js", "text/javascript; charset=utf-8"),
         "/game.js": ("game.js", "text/javascript; charset=utf-8"),
         "/desk": ("desk.html", "text/html; charset=utf-8"),
         "/desk.js": ("desk.js", "text/javascript; charset=utf-8"),

@@ -15,6 +15,7 @@ from heroworld.game.tidy import Tidy
 from heroworld.game.growth import Growth
 from heroworld.game.works import Works, KINDS as HOUSES
 from heroworld.game.neighbours import Neighbours
+from heroworld.game.villagers import Villagers
 from heroworld.outside.errands import Errands
 from heroworld.game.eras import BENCH, Eras, GOODS as ERA_GOODS, KINDS as ERA_KINDS, MAKING
 from heroworld.atlas.land import LAND
@@ -111,7 +112,7 @@ the = lambda n: n if "'" in n else "the " + n
 listed = lambda c: ", ".join(f"{n} {k}" for k, n in c.items())
 
 
-class Craft(Invent, Purse, Sweep, Gauges, Paper, Husbandry, Tidy, Growth, Works, Eras, Neighbours, Errands):
+class Craft(Invent, Purse, Sweep, Gauges, Paper, Husbandry, Tidy, Growth, Works, Eras, Neighbours, Villagers, Errands):
     """The part of Game about materials and making. Uses its lock, clock, pack and helpers."""
 
     def craft_setup(self, s):
@@ -124,6 +125,7 @@ class Craft(Invent, Purse, Sweep, Gauges, Paper, Husbandry, Tidy, Growth, Works,
         land.restore()
         self.era_setup(s, self.era_config)
         self.neigh_setup(s, self.era_config)
+        self.folk_setup(self.era_config)
         for b in self.built:
             self.place_it(b)
         land.put([(STALL[0] + i, STALL[1]) for i in range(STALL[2])], "X")

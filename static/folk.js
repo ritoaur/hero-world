@@ -278,10 +278,10 @@ function neighbours2(q, ox, oy) {
                   }])
   ]
 }
-/* everybody who is outside, on one screen */
-function folkmoot(c, q, ox, oy, now, asleep) {
+/* everybody who is outside, on one screen. gone: who has left for the shelter (villagers.js) */
+function folkmoot(c, q, ox, oy, now, asleep, gone) {
   TRADE2.map((_, i) => [life2(q, i, now, asleep), i])
-      .filter(a => !a[0].inside)
+      .filter(a => !a[0].inside && !(gone && gone(a[1])))
       .sort((a, b) => a[0].y - b[0].y)
       .forEach(([v, i]) => {
         const X = (v.x - ox) * T | 0, Y = (v.y - oy) * T - 2 | 0;

@@ -506,8 +506,14 @@ function scene(s, P, now) {  // draws one whole screen into buf
   }
   /* where a villager is follows from the clock alone, so every page shows the same */
   const hid = !!S.doom && S.doom.stage !== "warn";  // the end of a world: everyone is in the shelter
-  folk.forEach(q => folkmoot(g, q, ox, oy, still ? 0 : Date.now() / 1000, ASLEEP() || hid));
+  const own = still ? 0 : Date.now() / 1000, indoors = ASLEEP() || hid || S.phase === "boss",
+        left = key => i => !still && !!fleeing(S.doom, key, i, () => null, now);
+  folk.forEach(q => folkmoot(g, q, ox, oy, own, ASLEEP() || hid, left(q.area.join())));
+  if (S.era)
+    S.era.homes.filter(e => e.area[0] === cx && e.area[1] === cy)
+        .forEach(e => dwellers(g, e, ox, oy, own, indoors, left(e.area.join())));
   doomShelter(g, S.doom, home);
+  still || exodus(g, S, cx, cy, ox, oy, now, own);
   const here = Object.keys(P)
                    .filter(n => !hid && !S.heroes[n].home && P[n].s[0] === cx && P[n].s[1] === cy)
                    .sort((a, b) => P[a].y - P[b].y);

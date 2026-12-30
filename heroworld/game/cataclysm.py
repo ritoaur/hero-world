@@ -297,6 +297,7 @@ class Cataclysm:
             until=d["until"],
             struck=d.get("struck"),
             n=d["n"],
+            flee=d.get("fled", {}),
         )
 
     def doom_desk(self):
@@ -371,6 +372,11 @@ class Cataclysm:
                 self.tell(h, f"called the warning across the hills to {who}")
             else:
                 self.tell(h, f"warned {who}: {k['cry']}")
+                out = self.way_out(place)  # and those who live there set out for the shelter
+                if out:
+                    with self.cond:
+                        d.setdefault("fled", {})[",".join(map(str, out[0]))] = dict(t=time.time(), way=out[1])
+                        self.touch()
             self.shout(h, k["cry"])
             self.nap(5)
         if not self.doom_stopped(d):

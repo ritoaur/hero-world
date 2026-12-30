@@ -319,6 +319,7 @@ class Wild(Craft, DevBox):
         t += (
             self.era_view(h)
             + self.neigh_view(h)
+            + self.folk_view(h)
             + self.growth_view(h)
             + self.works_view(h)
             + self.craft_view()

@@ -135,6 +135,9 @@ def play(brain, quests, real=0, limit=60, speed=300, roam=0, late=False, check=N
         time.sleep(0.05)  # filed away once both heroes are done
     g.stop = True
     g.touch()
+    end = time.time() + 5  # a turn under way is finished and saved before the world is compared with its save
+    for t in ts:
+        t.join(max(0, end - time.time()))
     time.sleep(0.3)
     if check:
         check(g, root)

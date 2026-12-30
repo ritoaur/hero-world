@@ -18,6 +18,7 @@ for g in listed shown save refused page; do run settings $g; done
 for s in boss days desk homes husbandry invent ledger mind news purse sites studio sweep tidy; do run $s; done
 for g in seen rules village grow survive script real random roam roam-random late; do run world $g; done
 for g in meet four apart safe first_age; do run neighbours $g; done
+for g in grow stay flee page; do run villagers $g; done
 for g in house crew restart village bench calm must play; do run works $g; done
 for g in rules patience builds restart page full full2 play play2; do run growth $g; done
 for g in ground skills whole second third deeds safe aside gates desk old_look play; do run eras $g; done

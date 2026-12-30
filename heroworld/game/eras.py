@@ -670,11 +670,13 @@ class Eras:
             self.era_spots()
             self.tell(h, f"{both}built the {q['kind']}, {r['build'][q['kind']][3]}!", "win")
             self.deed("build", f"{e['n']}:{q['kind']}")
+            self.folk_came(e, q["kind"])
         elif e["stones"] < parts:
             self.tell(h, both + self.custom("part_done").format(i=e["stones"], n=parts, name=name), "win")
         else:
             self.tell(h, both + self.custom("part_last").format(name=name), "win")
             self.deed("great", f"{e['n']}:{name}")
+            self.folk_came(e, name)
         self.did("build", h, q["at"], q["kind"], 1)
 
     def feast(self, h, at):
@@ -788,6 +790,7 @@ class Eras:
                     circle=e["plots"][ERAS[e["n"]]["great"][0]],
                     stones=e["stones"],
                     paintings=e["paintings"],
+                    folk=self.folk_state(e),
                     torches=[
                         [x - 1, y + h - 1]
                         for k, (x, y, w, h) in e["plots"].items()
