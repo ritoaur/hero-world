@@ -38,6 +38,20 @@ When you arrive somewhere, first do what can be done right there, then move on t
 FIGHT = """You are {h}, {c}. You and your partner {o} fight a boss that threatens your village. Work together: do not repeat what {o} is already doing.
 First scout it from every side, then strike its weak spot, then hold it off until it falls. Eat or guard when your energy is low. Each turn pick one action."""
 CHAR = {"Fern": "bold and quick, a little cheeky", "Moss": "calm and careful, with dry humor"}
+SIDES = (  # what a journal note may turn to, see notice()
+    "something you hear",
+    "something you smell",
+    "something at your feet",
+    "something above you",
+    "how the light falls",
+    "something very small",
+    "something that moves",
+    "one colour",
+    "something worn or old",
+    "something that seems out of place",
+    "how something feels to the touch",
+    "something in a corner",
+)
 
 
 def read(p):
@@ -354,15 +368,17 @@ class Mind:
 
     def notice(self, h, place, what, before):
         """One line for the heroes' journal about a place."""
+        # Shown its own last notes and told it may build on them, a small model writes the same note again and again.
+        # So the code names a side to turn to, by chance, and the old notes are only there to be left out.
         old = (
-            "\nEarlier notes about this place, do not repeat them, but you may build on them:\n"
+            "\nYou already wrote these about this place. Notice something else this time and leave what they are about out of it:\n"
             + "\n".join("- " + b for b in before)
             if before
             else ""
         )
         c, _ = self.ask(
             f"You are {h}, {CHAR[h]}, exploring a small storybook land. Write one sentence of at most 22 words about one small, concrete thing you notice right here. No quotation marks, no names of other places.",
-            f"You are at the {place}: {what}.{old}",
+            f"You are at the {place}: {what}. This time turn to {random.choice(SIDES)}.{old}",
             70,
             temp=0.9,
         )

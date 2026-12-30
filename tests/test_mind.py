@@ -125,4 +125,25 @@ assert (
     and not started("", only_card="6600")
     and started("")
 )
+
+# A journal note: the code names a side to turn to, and the hero's last notes are there to be left out, not to be built on
+# (a small model shown its own notes with leave to build on them wrote the same note again and again).
+m, asked = Mind("model.gguf"), []
+m.ask = lambda system, user, n, **k: (asked.append((system, user)), ('  "A wren hops."\nand more', None))[1]
+assert m.notice("Fern", "pond", "still water", []) == "A wren hops."
+s, u = asked[-1]
+assert (
+    "You are Fern" in s
+    and u.startswith("You are at the pond: still water. This time turn to ")
+    and "already wrote" not in u
+)
+assert u.split("turn to ")[1].rstrip(".") in mind.SIDES
+m.notice("Moss", "pond", "still water", ["The reeds lean.", "A frog blinks."])
+u = asked[-1][1]
+assert "- The reeds lean.\n- A frog blinks." in u and "leave what they are about out" in u and "build on" not in u
+for _ in range(60):
+    m.notice("Fern", "pond", "still water", [])
+assert len({u.split("turn to ")[1].split(".")[0] for _, u in asked}) > 4 and len(set(mind.SIDES)) == len(mind.SIDES)
+m.ask = lambda *a, **k: ("word " * 80, None)
+assert len(m.notice("Fern", "pond", "still water", [])) <= 220
 print("mind ok")
