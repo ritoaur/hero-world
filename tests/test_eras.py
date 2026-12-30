@@ -661,6 +661,43 @@ def through(g, goods=()):
     return i
 
 
+def aside():
+    """A work of the age is under way when the ages are switched off: it waits as it is, is written back with every save, and
+    goes on where it stood once they are back. Whether the long work itself is on or off makes no difference."""
+    for sort in ("era", "stone"):
+        g, root = make()
+        settle(g)
+        for _ in range(80):
+            hour(g)
+            g.wild_do(F, [a for a, _ in g.era_jobs()][0])
+            if g.plan:
+                g.wild_do(M, f"build the {g.plan}")
+            if g.site and g.site["sort"] == sort:
+                break
+            turns(g)
+        assert g.site and g.site["sort"] == sort, g.site
+        g.h[F].update(energy=90, food=90)
+        g.wild_do(F, f"work on {g.the_site()}")
+        kind, done, stones, built = g.site["kind"], g.site["done"], g.era["stones"], len(g.built)
+        assert done > 0
+        g.keep_journal()
+        for long_work in ({}, None):
+            off = Game(root, Script(), Script(), speed=1, seed=3, growth={}, tidy=None, works=long_work, eras=None)
+            assert off.site is None and off.site_aside["kind"] == kind and len(off.built) == built and off.era is None
+            json.dumps(off.state())
+            off.keep_journal()
+            saved = json.loads((root / "journal.json").read_text())["world"]["works"]
+            assert saved["site"] is None and (saved["aside"]["kind"], saved["aside"]["done"]) == (kind, done)
+        g, _ = make(root)
+        assert g.site_aside is None and (g.site["kind"], g.site["done"]) == (kind, done) and g.era["stones"] == stones
+        hour(g)
+        turns(g)  # and it is finished like any other
+        assert not g.site and (g.era["stones"] == stones + 1 if sort == "stone" else len(g.built) == built + 1)
+        g.keep_journal()
+        assert "aside" not in json.loads((root / "journal.json").read_text())["world"]["works"]
+        land.restore()
+
+
 def settled(g):
     """Opens land until the era they are in has found its place."""
     while not g.base():
@@ -773,7 +810,7 @@ def play():
     assert g.base() and g.knows("fire")
 
 
-GROUPS = ("ground", "skills", "whole", "second", "third", "deeds", "safe", "gates", "desk", "old_look", "play")
+GROUPS = ("ground", "skills", "whole", "second", "third", "deeds", "safe", "aside", "gates", "desk", "old_look", "play")
 if __name__ == "__main__":
     if len(sys.argv) == 2:
         globals()[sys.argv[1]]()

@@ -89,6 +89,7 @@ class Works:
         self.works = dict(rest=t("rest"), mend=t("mend"), out=past("out"), tune=past("tune"))
         self.works_from = time.time()
         self.site = None
+        self.site_aside = None  # a work of the age, begun before the ages were switched off: kept as it is
         for h in self.h:
             self.h[h]["work"] = None
         if (
@@ -97,14 +98,23 @@ class Works:
             and (self.lodge(s.get("plan")) or self.base() and s.get("plan") in ERA_BUILDS)
         ):
             self.plan = s["plan"]
-        q = o.get("site")
-        if not (
+        fine = lambda q: bool(
             isinstance(q, dict)
             and q.get("at") in LAND
             and q.get("kind") in relics.KINDS
             and q.get("cells")
             and q.get("turns")
-        ):
+        )
+        of_age = lambda q: q.get("sort") in ("era", "stone")
+        q, aside = o.get("site"), o.get("aside")
+        if fine(q) and of_age(q) and not self.era_on:
+            q, aside = None, q  # the ages are off: their work can be neither gone on with nor finished, so it waits
+        if fine(aside) and of_age(aside):
+            if self.era_on and not fine(q):
+                q = aside  # the ages are back, and nothing else is being built: the work goes on where it stood
+            else:
+                self.site_aside = aside
+        if not fine(q):
             return
         q["cells"] = [tuple(x) for x in q["cells"]]
         self.site = q
@@ -114,7 +124,7 @@ class Works:
             self.finish()  # paid for: it stands, also when the long work is switched off
 
     def works_saved(self):
-        return dict(works=dict(self.works, site=self.site))
+        return dict(works=dict(self.works, site=self.site, **({"aside": self.site_aside} if self.site_aside else {})))
 
     # --- time ------------------------------------------------------------------------------------
     def called(self):

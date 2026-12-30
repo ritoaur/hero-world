@@ -20,7 +20,7 @@ for g in seen rules village grow survive script real random roam roam-random lat
 for g in meet four apart safe first_age; do run neighbours $g; done
 for g in house crew restart village bench calm must play; do run works $g; done
 for g in rules patience builds restart page full full2 play play2; do run growth $g; done
-for g in ground skills whole second third deeds safe gates desk old_look play; do run eras $g; done
+for g in ground skills whole second third deeds safe aside gates desk old_look play; do run eras $g; done
 for g in dice alone together away broken place page; do run devbox $g; done
 for g in hours slots words parts failing sleep woken evening keep page card bell play; do run night $g; done
 for g in picks night waits broken ends watch keep voices video page; do run reel $g; done
