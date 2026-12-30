@@ -1,6 +1,6 @@
 "use strict";
 /* The look of the Middle Ages. A set of its own: art.js, era1.js and era2.js stay as they are. Used only in areas
-   opened in that era. Needs art.js, era1.js (pen, disc2) and era2.js (meadow2) before it.
+   opened in that era. Needs art.js, era1.js (pen, disc2), era2.js (meadow2) and pieces3.js before it.
    New in the picture with this era: things cast shadows, all the same way; road and water have soft edges; smoke. */
 const OAK = {
   plaster: "#e9dcc0",
@@ -52,89 +52,37 @@ function roof3(q, x0, x1, y0, y1, inn, k, lit, side) {
     j % 4 === 0 && q(x0 + a, y0 + j, w - s, 1, lit)
   }
 }
+/* a building of pieces3.js, drawn once and kept; X, Y is the corner of its plot. Its shadow is cast3's */
+const KEPT3 = {}, piece3 = (c, k, X, Y) => {
+  const [x, y, w, ks, d] = PIECES3[k];
+  if (!KEPT3[k]) {
+    const v = KEPT3[k] = document.createElement("canvas");
+    v.width = w;
+    v.height = d.length / w;
+    const g = v.getContext("2d");
+    for (let i = 0; i < d.length; i++)
+      if (d[i] !== ".")
+        R(g, i % w, i / w | 0, 1, 1, ks[parseInt(d[i], 36)])
+  }
+  c.drawImage(KEPT3[k], X + x, Y + y)
+};
 Object.assign(THING, {
-  /* plots of 4 x 3 tiles, drawn by hand in flat faces: a lit front, a darker side, a roof in two tones */
+  /* plots of 4 x 3 tiles. The buildings are the low-poly model's, in dots (pieces3.js), made from drawings of ours;
+     what changes is drawn over them here, and what moves is drawn live (live3) */
   timberhouse(c, X, Y) {
-    const q = pen(c, X, Y);
     cast3(c, X, Y, 4, 56, 44);
-    q(52, -16, 7, 22, OAK.stone);
-    q(57, -16, 2, 22, OAK.stoneside);
-    q(51, -18, 9, 3, OAK.stonelit);
-    q(5, 14, 54, 32, OAK.plaster);
-    q(5, 14, 3, 32, OAK.plasterlit);
-    q(50, 14, 9, 32, OAK.plasterside);
-    for (const x of [5, 21, 39, 56])
-      q(x, 14, 3, 32, OAK.beam);
-    for (const y of [14, 29, 44])
-      q(5, y, 54, 2, OAK.beam);
-    for (let i = 0; i < 13; i++) {
-      q(8 + i, 16 + i, 2, 1, OAK.beam);
-      q(54 - i, 16 + i, 2, 1, OAK.beam)
-    }
-    q(5, 14, 54, 1, OAK.beamlit);
-    q(26, 31, 11, 15, "#6b4429");
-    q(26, 31, 11, 1, OAK.beam);
-    q(34, 31, 3, 15, "#523320");
-    q(28, 38, 1, 2, OAK.gold);
-    q(42, 19, 10, 8, "#2f3b4c");
-    q(42, 19, 10, 1, OAK.beam);
-    q(46, 19, 1, 8, OAK.beam);
-    q(42, 23, 10, 1, OAK.beam);
-    q(43, 20, 2, 2, "#f6d77a");
-    roof3(q, 1, 63, -12, 15, 12, OAK.thatch, OAK.thatchlit, OAK.thatchside);
-    q(1, 14, 62, 2, OAK.thatchside);
-    for (let i = 0; i < 15; i++)
-      q(3 + i * 4, 15, 2, 2, OAK.thatch)
+    piece3(c, "timberhouse", X, Y)
   },
   /* an open front with the hearth glowing inside, an anvil before it; the smoke of its chimney is drawn live */
   smithy(c, X, Y) {
-    const q = pen(c, X, Y);
     cast3(c, X, Y, 4, 56, 40);
-    q(9, -17, 9, 20, OAK.stone);
-    q(15, -17, 3, 20, OAK.stoneside);
-    q(8, -19, 11, 3, OAK.stonelit);
-    q(5, 12, 54, 34, OAK.stone);
-    q(5, 12, 3, 34, OAK.stonelit);
-    q(50, 12, 9, 34, OAK.stoneside);
-    for (let j = 0; j < 5; j++)
-      for (let i = 0; i < 6; i++)
-        rnd(i, j, 61) > .35 && q(9 + i * 8 + (j % 2) * 4, 16 + j * 6, 5, 1, OAK.stoneside);
-    q(12, 22, 30, 24, "#241e1c");
-    q(10, 20, 34, 3, OAK.beam);
-    q(10, 20, 34, 1, OAK.beamlit);
-    q(10, 22, 3, 24, OAK.beam);
-    q(41, 22, 3, 24, OAK.beam);
-    q(16, 34, 12, 12, "#4a3f3a");
-    q(16, 34, 12, 2, "#6a5c54");
-    q(18, 30, 8, 5, OAK.glow);
-    q(20, 31, 4, 3, "#f9d56a");
-    q(30, 26, 1, 12, OAK.ironlit);
-    q(34, 27, 1, 10, OAK.ironlit);
-    q(29, 25, 3, 2, OAK.iron);
-    q(46, 38, 9, 8, "#7a5538");
-    q(52, 38, 3, 8, OAK.beam);
-    q(44, 33, 13, 4, OAK.iron);
-    q(44, 33, 13, 1, OAK.ironlit);
-    q(47, 37, 7, 2, OAK.iron);
-    q(47, 31, 8, 2, OAK.glow);
-    q(47, 31, 4, 1, "#f9d56a");
-    roof3(q, 1, 63, -6, 13, 9, OAK.slate, OAK.slatelit, "#454a55");
-    q(1, 12, 62, 2, "#454a55")
+    piece3(c, "smithy", X, Y)
   },
   /* v.tablets: the findings kept so far; the shelf behind the great window fills with books, twenty-four in all */
   scriptorium(c, X, Y, w, h, v) {
     const q = pen(c, X, Y), n = v && v.tablets != null ? v.tablets : 0;
     cast3(c, X, Y, 4, 56, 46);
-    q(5, 8, 54, 38, "#d2c9b6");
-    q(5, 8, 3, 38, "#ece5d6");
-    q(50, 8, 9, 38, "#a9a08c");
-    for (let j = 0; j < 6; j++)
-      for (let i = 0; i < 6; i++)
-        rnd(i, j, 63) > .4 && q(9 + i * 8 + (j % 2) * 4, 12 + j * 6, 5, 1, "#b8af9b");
-    for (const x of [5, 47]) {
-      q(x, 22, 4, 24, "#bdb49f");
-      q(x, 22, 4, 2, "#ece5d6")
-    }
+    piece3(c, "scriptorium", X, Y);
     /* the great window: a pointed arch, shelves and books behind it */
     for (let j = 0; j < 8; j++) {
       const a = 8 - Math.sqrt(64 - (8 - j) ** 2) | 0;
@@ -152,52 +100,11 @@ Object.assign(THING, {
     }
     q(23, 14, 2, 28, "#8f8672");
     q(12, 42, 24, 2, "#ece5d6");
-    q(40, 30, 8, 16, "#5b3d28");
-    q(40, 30, 8, 1, "#33261c");
-    q(45, 30, 3, 16, "#46301f");
-    q(41, 37, 1, 2, OAK.gold);
-    q(51, 16, 5, 9, "#33261c");
-    q(52, 21, 1, 3, "#f4ead0");
-    q(52, 19, 1, 2, "#f9c74f");
-    roof3(q, 1, 63, -14, 9, 14, OAK.tile, OAK.tilelit, "#7e3b22");
-    q(1, 8, 62, 2, "#7e3b22");
-    q(30, -19, 2, 6, OAK.iron);
-    q(28, -17, 6, 1, OAK.iron)
   },
   /* a stone foot, a timber shaft and an open belfry under a pointed roof; the bell itself is drawn live, so it can swing */
   belltower(c, X, Y) {
-    const q = pen(c, X, Y);
     cast3(c, X, Y, 16, 32, 86);
-    q(16, 20, 32, 26, OAK.stone);
-    q(16, 20, 3, 26, OAK.stonelit);
-    q(40, 20, 8, 26, OAK.stoneside);
-    for (let j = 0; j < 4; j++)
-      for (let i = 0; i < 4; i++)
-        rnd(i, j, 65) > .3 && q(20 + i * 7 + (j % 2) * 3, 24 + j * 6, 5, 1, OAK.stoneside);
-    q(27, 32, 10, 14, "#33261c");
-    q(28, 30, 8, 2, "#33261c");
-    q(28, 34, 8, 12, "#6b4429");
-    q(34, 34, 2, 12, "#523320");
-    q(19, -10, 26, 30, OAK.plaster);
-    q(19, -10, 2, 30, OAK.plasterlit);
-    q(39, -10, 6, 30, OAK.plasterside);
-    for (const x of [19, 31, 43])
-      q(x, -10, 2, 30, OAK.beam);
-    for (const y of [-10, 4, 18])
-      q(19, y, 26, 2, OAK.beam);
-    for (let i = 0; i < 10; i++) {
-      q(21 + i, -8 + i, 2, 1, OAK.beam);
-      q(41 - i, 6 + i, 2, 1, OAK.beam)
-    }
-    q(17, -28, 30, 18, "#241e1c");
-    for (const x of [17, 31, 45])
-      q(x, -28, 2, 18, OAK.beam);
-    q(17, -12, 30, 3, OAK.beam);
-    q(17, -12, 30, 1, OAK.beamlit);
-    q(17, -29, 30, 2, OAK.beam);
-    roof3(q, 13, 51, -48, -28, 17, OAK.slate, OAK.slatelit, "#454a55");
-    q(31, -54, 2, 7, OAK.iron);
-    q(33, -54, 5, 3, OAK.red)
+    piece3(c, "belltower", X, Y)
   },
   /* 8 x 5 tiles, raised in twelve parts over a mill pond that is there from the first part on */
   toweredbridge(c, X, Y, w, h, v) {

@@ -131,6 +131,25 @@ Made and run on Ubuntu with AMD cards through Vulkan. The tests and the scripted
 that read a card's memory, watch services or make dream clips are for Linux.
 [What it has been run with](MANUAL.md#what-it-has-been-run-with) lists the versions.
 
+## Credits
+
+The game's code and its hand drawings are its author's. It stands on the work of others:
+
+- **The low-poly buildings.** The buildings of the Ancient world, of its four other peoples and of the Middle Ages
+  (`static/pieces.js`, `folk_pieces.js`, `pieces3.js`) were made with the picture model
+  [`MirageML/lowpoly-game-building`](https://huggingface.co/MirageML/lowpoly-game-building), a Stable Diffusion model
+  taught the low-poly game building look with Dreambooth, each from a drawing of the game's own, then cut out and
+  brought down to the game's dots. The model's card gives [behance.net/guutv](https://www.behance.net/guutv) as its
+  image source: the look goes back to the work shown there. The dream clips of the morning reel use the same model.
+- **The heroes' mind** is whatever model you give them. The game was made with Qwen3.5-4B, run by
+  [llama.cpp](https://github.com/ggml-org/llama.cpp).
+- **Reading documents** was made and measured with DeepSeek-OCR 2, also run by llama.cpp.
+- **The morning reel** is made with [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), an
+  AnimateDiff motion module and `ffmpeg`.
+- **The beep voices** take their sounds from the CMU Pronouncing Dictionary.
+
+None of these models or programs is in this repository; each has a licence of its own, see below.
+
 ## Licence
 
 Copyright (C) 2026 Rito Aur.

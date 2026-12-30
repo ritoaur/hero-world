@@ -759,6 +759,20 @@ def third():
     g.keep_journal()
     g2, _ = make(root)
     assert g2.era == g.era and [q["n"] for q in g2.past] == [1, 2]
+    # its four buildings are pieces from the low-poly model: one for each, whole, and loaded before the look that draws them
+    s = ROOT / "static"
+    text = (s / "pieces3.js").read_text().split("const PIECES3 =")[1].rsplit(";", 1)[0]
+    pieces = json.loads(re.sub(r'"\s*\+\s*"', "", text))
+    assert set(pieces) == {k.replace(" ", "") for k in eras.ERAS[3]["build"]}, sorted(pieces)
+    for k, (x, y, w, colours, dots) in pieces.items():
+        assert w > 20 and len(dots) % w == 0 and len(dots) // w > 40, k
+        assert set(dots) <= set(".0123456789abcdefghijklmnopqrstuvwxyz"[: len(colours) + 1]), k
+        assert f'piece3(c, "{k}", X, Y)' in (s / "era3.js").read_text(), k
+    page = (s / "index.html").read_text()
+    assert 0 < page.index('src="/pieces3.js"') < page.index('src="/era3.js"')
+    from heroworld import page as served
+
+    assert '"/pieces3.js"' in Path(served.__file__).read_text()
     print(f"  three eras by script: the third waits until it is drawn, then plays through in {n} rounds")
 
 
