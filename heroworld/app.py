@@ -14,6 +14,7 @@ from heroworld.outside.news import Card, Press
 from heroworld.dreams.dreamreel import CLIP_ROOM
 from heroworld.game.world import Game, Script
 from heroworld.game import eras as eras_
+from heroworld.game.village import village
 from heroworld.mind import Mind
 from heroworld.desk.desk import Desk
 from heroworld.desk.health import health
@@ -197,6 +198,7 @@ class App:
         # the Desk's part "Settings": it changes config.json, never the running game
         web.settings = Panel(root, copy.deepcopy(config.DEFAULTS), cfg, self.born)
         web.inventory = lambda: game.inventory()
+        web.village = lambda: village(game)
         web.gauges = lambda: game.gauges_desk()
         if cfg["drills"].get("database"):  # the dev box: its drills are looked at on the Desk
             web.drills = Book(cfg["drills"]["database"], cfg["drills"].get("passfile", ""))

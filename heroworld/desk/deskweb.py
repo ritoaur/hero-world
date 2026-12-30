@@ -100,7 +100,7 @@ class DeskWeb:
         self.desk = desk
         self.key = key.encode()
         self.work = work or Work(desk.root, desk)
-        self.health = self.inventory = self.gauges = lambda: None
+        self.health = self.inventory = self.gauges = self.village = lambda: None
         self.drills = None  # the drills of the dev box: a drillbook.Book, or nothing
         self.settings = None  # the part "Settings": a settings.Panel, or nothing
         self.restart = dict(state="idle")  # idle, waiting (for a calm moment) or now
@@ -143,6 +143,7 @@ class DeskWeb:
                     health=self.health(),
                     gauges=self.gauges(),
                     inventory=self.inventory(),
+                    village=self.village(),
                     drills=bool(self.drills),
                 ),
             )

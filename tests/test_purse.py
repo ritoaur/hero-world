@@ -435,6 +435,79 @@ def sell():
     clock.off -= 86400
 
 
+def village():
+    """The Desk's part "Village": the coins, the merchant, the fights and the age in one look, and nothing changes by looking."""
+    from heroworld.game import village as V
+    from heroworld.things import items
+
+    g, root = make()
+    v = V.village(g)
+    assert [p["who"] for p in v["coins"]["purses"]] == [F, M, "The village"] and not v["coins"]["earned"]
+    assert v["coins"]["last"] == [] and v["coins"]["spent"] == 0 and v["merchant"]["pieces"] == 0
+    assert v["fights"] == dict(beaten=0, real=0, won=0, on=False, book=[], broken=[], rebuilt=0)
+    assert (v["age"] is None) == (not g.era_on)
+    # coins: earned by kind, spent, the book latest first
+    rich(g, 100)
+    g.pack = dict(wood=12, fish=11, stone=3, planks=9)
+    g.shelf = {"moon marble": 43, "gold button": 4, "rune shard": 8, "Moss Troll trophy": 3, "paper boat": 2}
+    m = V.village(g)["merchant"]
+    assert (
+        m["pieces"] == 57
+        and m["kinds"] == 5
+        and m["a_day"] == m["room"] == PAY["sale"][1]
+        and m["sold"] == dict(times=0, coins=0)
+    )
+    assert m["heaps"][0] == dict(thing="moon marble", n=41, each=10, what="lost, plain", where="shelf")
+    assert dict(thing="planks", n=3, each=8, what="good", where="stores") in m["heaps"]
+    assert m["held"] == dict(trophies=3, marked=8, pairs=6)
+    g.wild_do(F, SELL)
+    g.wild_do(F, SAVE)
+    it = g.goals[F]
+    assert V.village(g)["coins"]["purses"][0]["goal"] == dict(name=purse.name(it), price=g.price(it))
+    g.enter("desk:t", "desk", {F: max(0, g.price(it) - g.coins(F))})
+    worth, extra = m["worth"], sum(g.lines[-1]["coins"].values())
+    g.wild_do(F, f"buy the {purse.name(it)}")
+    assert g.owns(it, F)
+    c = V.village(g)["coins"]
+    assert [e["why"] for e in c["earned"]][:1] == ["a boss beaten"] and c["earned"][0]["coins"] == 300
+    assert dict(why="sold what could be spared", times=1, coins=worth, today=worth) in c["earned"]
+    assert c["spent"] == g.price(it) and c["bought"] == 1 and [p["owns"] for p in c["purses"]] == [1, 0, 0]
+    assert (
+        c["last"][0]["who"] == F and c["last"][0]["coins"] == -g.price(it) and c["last"][0]["why"].startswith("bought ")
+    )
+    assert (
+        c["last"][1]["why"] == "work for the Desk"
+        and c["last"][2]["why"] == "sold what could be spared"
+        and len(c["last"]) == 4
+    )
+    assert sum(p["coins"] for p in c["purses"]) == 300 + worth + extra - g.price(it) and c["purses"][0]["goal"] is None
+    m = V.village(g)["merchant"]
+    assert m["pieces"] == 0 and m["heaps"] == [] and m["sold"]["times"] == 1 and m["today"] == 0
+    assert m["room"] == PAY["sale"][1] - m["sold"]["coins"]
+    # fights: the book of real fights latest first, a torn line left out, and what stands broken
+    b = g.new_thing("kiln", (2, 1), M)
+    g.built.append(b)
+    g.wreck = {str(b["n"]): dict(level=3, t=time.time(), ward=dict(key="pages", kind="site", pages=[]), free=True)}
+    g.slain = 4
+    rows = [
+        dict(t=1000.0, began=900.0, ward="pages", kind="site", end="won", tries=2),
+        dict(t=5000.0, began=1400.0, ward="names", kind="docker", end="retreated", tries=0),
+    ]
+    (root / "sieges.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n[1]\n")
+    f = V.village(g)["fights"]
+    assert (f["beaten"], f["real"], f["won"], f["on"]) == (4, 2, 1, False)
+    assert f["book"][0] == dict(t=5000.0, took=3600, ward="names", kind="docker", end="retreated", tries=0)
+    assert f["book"][1]["took"] == 100, f["book"]
+    assert f["broken"] == [dict(kind="kiln", level="in rubble", free=True, by="pages")], f["broken"]
+    (root / "sieges.jsonl").write_text("not a record")
+    assert V.village(g)["fights"]["book"] == []
+    # the age, when one is on
+    a = V.village(g)["age"]
+    if a:
+        assert a["name"] and a["deeds"] == sum(x["points"] for x in a["by"]) and a["need"] > 0 and a["of"] > 0
+    assert json.loads(json.dumps(V.village(g))) == V.village(g)  # it is plain data, and looking twice changes nothing
+
+
 def effects():
     g, _ = make()
     n = g.limit()
@@ -481,7 +554,16 @@ def play(secs=14):
 
 
 T = dict(
-    lists=lists, pay=pay, desk=desk, shop=shop, shelves=shelves, stock=stock, sell=sell, effects=effects, play=play
+    lists=lists,
+    pay=pay,
+    desk=desk,
+    shop=shop,
+    shelves=shelves,
+    stock=stock,
+    sell=sell,
+    village=village,
+    effects=effects,
+    play=play,
 )
 if __name__ == "__main__":
     for n in sys.argv[1:] or T:

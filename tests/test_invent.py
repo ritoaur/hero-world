@@ -1,6 +1,6 @@
 """Inventing: rules, effects, records, restarts, and heroes at play. No model.   python3 tests/test_invent.py [group ...]"""
 
-from root import ROOT  # first: the way to the game's code
+from root import ROOT, patience  # first: the way to the game's code
 import copy, json, random, shutil, sys, tempfile, threading, time
 from pathlib import Path
 from heroworld.atlas import startmap  # first: the tests do not depend on how far the world has grown
@@ -371,6 +371,7 @@ def play(limit=45):
     ]
     [t.start() for t in ts]
     t0 = time.time()
+    limit *= patience()  # the heroes' turns take as long as the machine lets them
     while time.time() - t0 < limit and not (len(g.inventions) >= 8 and any(x["adds"] for x in g.inventions)):
         json.dumps(g.state())
         json.dumps(g.invented())

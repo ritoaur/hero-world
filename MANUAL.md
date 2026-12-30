@@ -572,6 +572,7 @@ The Desk has five parts, chosen at the top. Each one is laid out in equal column
 | **Reels** | News reels and what was learned on the farm. |
 | **Health** | One tile for each part that runs beside the game: running, waiting, off, or "look at this". |
 | **Inventory** | Each hero's pack, the storage places at home, tools, the camp shelf, the furniture, and the list of every thing there is. |
+| **Village** | The three purses and where the coins came from, what the merchant would take, the real fights and what they broke, and how far the age has come. Reading only. |
 
 ### Studies
 A question gets one answer. A **study** (the tab "Study" under Knowledge) is for a whole topic, such as "internet marketing: methods, how
@@ -643,6 +644,12 @@ Health reads what the server already knows: since when it runs and which version
 the last nightly backup (older than 26 hours is "look at this"), the shared store, the watch over services and sites, dream reels, news
 reels. Inventory shows the packs and the storage places (see "What they own"); a number that has reached its limit is marked full. Below them
 are the tools and the blanket, the camp shelf, and each hero's furniture with where every piece stands.
+
+Village (`village.py`) reads the game's own records and changes nothing: each purse with what it saves for; the coins earned, by what
+for, in all and today; the last twelve lines of the coin book; the leftovers the merchant would take, heap by heap with the price of a
+piece and why (how rare, what it is made of), and what stays whatever is offered; the last twelve real fights from `sieges.jsonl` with
+what was down, how each ended and how long it took; the buildings that stand broken; and the age: deeds, land, buildings, the great work,
+lessons, and the ages before it. The Desk is behind its key, so the names of what was down are shown here; the watch page never gets them.
 
 Tests: `tests/test_workdirs.py` (prompts, files, doing again, the sign-in and every route without the key, the heroes' prompts). `tests/test_edges.py` starts a scripted game in a folder of its own and reads the Health tiles from it, and tries `paper_tool.py` and `check_sites.py` on stand-ins.
 
@@ -788,6 +795,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 | `neighbours.py` | The other peoples of the Ancient era |
 | `purse.py` | Coins |
 | `leftovers.py` | What the merchant buys, and for how much |
+| `village.py` | The village's records in one look, for the Desk's part "Village" |
 | `shops.py` | What is on the shelves of the market today |
 | `tidy.py` | Looking after the land |
 | `wild.py` | Living out in the world |

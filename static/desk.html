@@ -27,6 +27,7 @@
         <button type="button" data-view="reels">Reels</button>
         <button type="button" data-view="health">Health</button>
         <button type="button" data-view="inventory">Inventory</button>
+        <button type="button" data-view="village">Village</button>
         <button type="button" data-view="settings">Settings</button>
         <button type="button" data-view="drills" id="drills-b" hidden>Dev box</button>
       </nav>
@@ -230,6 +231,14 @@
         <h2>Every thing there is</h2>
         <table class="things" id="inv-items"></table>
       </section>
+    </div>
+    <div data-v="village" hidden>
+      <p class="hint mid" id="vil-t"></p>
+      <div class="trio" id="vil-purses"></div>
+      <div class="pair" id="vil-coins"></div>
+      <div id="vil-merchant"></div>
+      <div id="vil-fights"></div>
+      <div id="vil-age"></div>
     </div>
   </div>
   <script src="/drills.js"></script>

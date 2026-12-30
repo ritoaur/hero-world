@@ -314,7 +314,9 @@ def web():
     site.reels = lambda: []
     site.farm = lambda: None
     site.health = lambda: [dict(name="The game", state="ok", text="Started")]
+    assert site.village() is None  # a Desk without a game says so
     site.inventory = lambda: dict(limit=12)
+    site.village = lambda: dict(coins=1)
     post = lambda path, b, **k: (lambda h: (site.post(h, path), h)[1])(
         Ask(json.dumps(b).encode() if not isinstance(b, bytes) else b, **k)
     )
@@ -354,6 +356,7 @@ def web():
         a["work"]["dirs"][0]["mine"]
         and a["health"][0]["state"] == "ok"
         and a["inventory"] == dict(limit=12)
+        and a["village"] == dict(coins=1)
         and {c["name"] for c in a["heroes"]["chars"]} == set(mind.CHAR)
         and a["items"] == []
     )

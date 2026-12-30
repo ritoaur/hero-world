@@ -672,6 +672,7 @@ function draw() {
   health();
   gauges();
   inventory();
+  village();
   drills();
   $("no-reels").hidden = !$("reels").hidden || !$("school").hidden;
   $("empty").hidden = A.items.length > 0;
@@ -706,7 +707,7 @@ function draw() {
   scrollTo(0, y)
 }
 /* ---- the parts of the Desk; the last one, the dev box, is there only when the game has one ---- */
-const VIEWS = ["work", "desk", "reels", "health", "inventory", "settings", "drills"];
+const VIEWS = ["work", "desk", "reels", "health", "inventory", "village", "settings", "drills"];
 let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "work";
 function show(v) {
   view = v;
@@ -1220,6 +1221,139 @@ function inventory() {
     [i.name, i.n, i.kind, i.kept, i.source, i.use].forEach(x => r.append(el("td", "", x)));
     return r
   }))
+}
+/* ---- the village: its coins, the merchant, the fights and the age. Reading only. ---- */
+const DEED = {
+  news: "News reels",
+  desk: "Work for the Desk",
+  boss: "Bosses",
+  sweep: "Old news swept away",
+  build: "Buildings",
+  great: "The great work",
+  small: "Small things",
+  gauges: "Gauges checked"
+};
+function village() {
+  const V = A.village;
+  if (!V) {
+    $("vil-t").textContent = "The game has not told the Desk about the village.";
+    return
+  }
+  const card = (t, ...x) => {
+    const c = el("section", "card");
+    c.append(el("h2", "", t), ...x.filter(Boolean));
+    return c
+  }, list = rows => {
+    const u = el("ul", "have");
+    rows.forEach(([k, v]) => {
+      const l = el("li");
+      l.append(el("span", "", k), el("b", "", v));
+      u.append(l)
+    });
+    return u
+  }, table = (head, rows, none) => {
+    if (!rows.length)
+      return el("p", "hint", none);
+    const T = el("table", "things"), h = el("tr");
+    head.forEach(x => h.append(el("th", "", x)));
+    T.append(h, ...rows.map(r => {
+      const tr = el("tr");
+      r.forEach(x => tr.append(el("td", "", x)));
+      return tr
+    }));
+    return T
+  };
+  const coins = n => `${n} ${Math.abs(n) === 1 ? "coin" : "coins"}`,
+        things = n => `${n} ${n === 1 ? "thing" : "things"}`;
+  const when = t =>
+      new Date(t * 1e3).toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+  const span = s => s < 90 ? s + " s" : s < 5400 ? Math.round(s / 60) + " min" : Math.round(s / 3600) + " h";
+  const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+  const C = V.coins, M = V.merchant, F = V.fights, G = V.age;
+  $("vil-t").textContent = "What the village has earned, sold, fought and built, read from the game’s own records. " +
+      "Nothing here can be changed.";
+  $("vil-purses")
+      .replaceChildren(...C.purses.map(
+          p => card(
+              p.who === "The village" ? "The village’s purse" : p.who + "’s purse", list([
+                ["Coins", p.coins], ["Saving for", p.goal ? `${p.goal.name}, ${coins(p.goal.price)}` : "nothing yet"],
+                ["Bought so far", things(p.owns)]
+              ]))));
+  $("vil-coins")
+      .replaceChildren(
+          card(
+              "Where the coins came from",
+              table(
+                  ["For", "Times", "Coins", "Today"], C.earned.map(e => [cap(e.why), e.times, e.coins, e.today]),
+                  "Nothing has been earned yet."),
+              el("p", "hint", `Spent so far: ${coins(C.spent)} on ${things(C.bought)}.`)),
+          card(
+              "The coin book, latest first",
+              table(
+                  ["When", "What", "Coins"],
+                  C.last.map(
+                      x =>
+                          [when(x.t), cap(x.why) + (x.who ? ` (${x.who === "fund" ? "the village" : x.who})` : ""),
+                           x.coins]),
+                  "The book is empty.")));
+  const more = M.kinds - M.heaps.length, H = M.held;
+  $("vil-merchant")
+      .replaceChildren(card(
+          "The merchant and the leftovers",
+          el("p", "",
+             (M.pieces ? `The merchant would take ${things(M.pieces)} for ${coins(M.worth)}` +
+                      (M.today < M.worth ? `, ${M.today} of them today. ` : ". ") :
+                                           "Nothing is left over now. ") +
+                 `The merchant pays up to ${coins(M.a_day)} a day and has ${M.room} left today. ` +
+                 `Sold so far: ${M.sold.times} ${M.sold.times === 1 ? "time" : "times"} for ${coins(M.sold.coins)}.`),
+          table(
+              ["Left over", "How many", "Coins each", "What it is", "Lies in the"],
+              M.heaps.map(
+                  h => [h.thing, h.n, (h.each / 10).toFixed(1), h.what, h.where === "shelf" ? "camp shelf" : "stores"]),
+              "The stores hold nothing above the reserve, and the camp shelf no more than two of a kind."),
+          more > 0 && el("p", "hint", `And ${more} more ${more === 1 ? "kind" : "kinds"}, smaller heaps.`),
+          el("p", "hint",
+             `Staying whatever is offered: ${things(H.pairs)} as the two of each kind, ` +
+                 `${H.trophies} ${H.trophies === 1 ? "trophy" : "trophies"}, and ${
+                     things(H.marked)} that are never sold.`)));
+  $("vil-fights")
+      .replaceChildren(
+          card(
+              "Fights",
+              el("p", "",
+                 `Bosses beaten: ${F.beaten}, practice fights included. Real fights: ${F.real}, ${F.won} of them won.` +
+                     (F.on ? " A fight is on now." : "")),
+              table(
+                  ["Ended", "What was down", "Kind", "How it ended", "Tries", "Lasted"],
+                  F.book.map(r => [when(r.t), r.ward, r.kind, r.end, r.tries, span(r.took)]),
+                  "No real fight has been fought yet.")),
+          card(
+              "Buildings",
+              table(
+                  ["Building", "State", "May be repaired", "Struck over"],
+                  F.broken.map(b => [cap(b.kind), b.level, b.free ? "yes" : "not yet, the fight is not settled", b.by]),
+                  "Nothing is broken."),
+              el("p", "hint", `Rebuilt by hand so far: ${F.rebuilt}.`)));
+  $("vil-age").replaceChildren(
+      G ? card(
+              "The age of " + G.name, list([
+                ["Deeds", `${G.deeds} points, ${G.need} needed; ${G.today} today`],
+                ["Land", `${G.areas} of ${G.of} areas`], ["Buildings", `${G.stand} stand, ${G.builds} needed`],
+                [cap(G.great), `${G.stones} of ${G.parts} parts`],
+                ...G.skills.map(s => [cap(s.name), `${s.n} of ${s.of} lessons`]),
+                ["Settled at the", G.place || "nowhere yet"], ["Began", when(G.began)],
+                ...(G.feast || G.ended ? [["Now", G.ended ? "the age has ended" : "the feast is on"]] : [])
+              ]),
+              table(
+                  ["Deeds in this age", "Times", "Points"],
+                  G.by.map(b => [DEED[b.kind] || cap(b.kind), b.times, b.points]),
+                  "No deed has been counted in this age yet."),
+              G.past.length &&
+                  el("p", "hint",
+                     "Before it: " +
+                         G.past.map(q => `${q.name}, settled at the ${q.place} (began ${when(q.began)})`).join("; ") +
+                         ".")) :
+          card("The age", el("p", "hint", "No age has begun yet.")))
 }
 show(view);
 load();

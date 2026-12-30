@@ -494,6 +494,8 @@ def web():
         st, _, hd = ask("POST", "/desk/api/login", dict(key=key), {"Origin": f"http://127.0.0.1:{port}"})
         assert st == 200, st
         C = {"Cookie": hd["Set-Cookie"].split(";")[0], "Origin": f"http://127.0.0.1:{port}"}
+        v = json.loads(ask("GET", "/desk/api/all", h=C)[1])["village"]  # the part "Village" comes from the game itself
+        assert len(v["coins"]["purses"]) == 3 and v["fights"]["real"] == 0 and "heaps" in v["merchant"]
         kb = json.loads(ask("POST", "/desk/api/add", dict(kind="kb", title="Shelf", prio="hold"), C)[1])["id"]
         for n, s in (("A", 1), ("B", 2)):
             assert ask("POST", "/desk/api/text", dict(kb=kb, name=n, text=prose(200, s)), C)[0] == 200
