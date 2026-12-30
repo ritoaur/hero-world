@@ -161,9 +161,10 @@ LOOKS = {1: FIRE, 2: HERALD, 3: CRIER}
 FIT = 25  # below this a hero eats or sleeps first; the partner carries on alone
 PATIENT = 120  # so many seconds they wait for the picture card before they go out again
 THUMB = (48, 84)
+YOUNG = 20  # a picture changed this few seconds ago may still be in the writing: an unreadable one is looked at again
 
 
-def thumb(path):
+def thumb(path, quiet=False):
     """A picture of the run, shrunk to the world's own size. None if it cannot be read: the page then draws a plain backdrop."""
     try:
         if path.stat().st_size > 30_000_000:
@@ -176,7 +177,7 @@ def thumb(path):
         small.save(b, "PNG")
         return b.getvalue()
     except Exception as e:
-        print("studio: picture unread:", repr(e), flush=True)
+        quiet or print("studio: picture unread:", repr(e), flush=True)
         return None
 
 
@@ -248,7 +249,13 @@ class Studio:
         for f in files:
             if f.stem in has:
                 continue
-            b = thumb(f)
+            try:
+                young = time.time() - f.stat().st_mtime < YOUNG
+            except OSError:
+                continue  # gone again
+            b = thumb(f, quiet=young)
+            if b is None and young:
+                break  # half written: next time, and the later ones after it, so the order stays
             with self.cond:
                 self.shots.append((f.stem, b))
                 n = len(self.shots)

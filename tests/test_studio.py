@@ -1,7 +1,7 @@
 """The news studio, with a stand-in run that grows step by step.   python3 tests/test_studio.py [group ...]"""
 
 from root import ROOT  # first: the way to the game's code
-import json, struct, sys, threading, time, zlib
+import os, json, struct, sys, threading, time, zlib
 from pathlib import Path
 from heroworld.atlas import startmap  # first: the tests do not depend on how far the world has grown
 import re
@@ -94,9 +94,22 @@ def steps():
         and g.backdrop(RUN, 2) is None
         and g.backdrop("2026-12-23-000002", 0) is None
     )
+    # a picture that is still being written is not given up: it is looked at again, and nothing is said of it yet
+    whole = (d / "images" / "img_1.png").read_bytes()
+    (d / "images" / "img_7.png").write_bytes(whole[: len(whole) // 2])
+    n = len(g.feed)
+    g.scene_look(RUN)
+    assert see()["shots"] == [True, True] and len(g.feed) == n
+    (d / "images" / "img_7.png").write_bytes(whole)
+    g.scene_look(RUN)
+    assert see()["shots"] == [True, True, True] and g.backdrop(RUN, 2)[:4] == b"\x89PNG" and len(g.feed) == n + 1
+    # one that stays unreadable is shown plain once it is no longer young
     (d / "images" / "img_8.png").write_bytes(b"not a picture")
     g.scene_look(RUN)
-    assert see()["shots"] == [True, True, False] and g.backdrop(RUN, 2) is None
+    assert see()["shots"] == [True, True, True]
+    os.utime(d / "images" / "img_8.png", (time.time() - 60,) * 2)
+    g.scene_look(RUN)
+    assert see()["shots"] == [True, True, True, False] and g.backdrop(RUN, 3) is None
     (d / "state.json").write_text('{"completed_st')
     g.scene_look(RUN)
     assert see()["step"] == "pictures"  # half written: what was known stays
