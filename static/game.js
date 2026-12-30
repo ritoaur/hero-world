@@ -1427,7 +1427,14 @@ function market() {
       (U.next ? ` ${
                     U.next === 1 ? "One more purchase" :
                                    U.next + " more purchases"} and the shop adds something for its regulars.` :
-                "");
+                "") +
+      (U.leftovers && U.leftovers.pieces ?
+           ` The merchant would buy ${U.leftovers.pieces} left-over ${
+               U.leftovers.pieces === 1 ?
+                   "thing" :
+                   "things"} for ${U.leftovers.worth} ${U.leftovers.worth === 1 ? "coin" : "coins"}` +
+               (U.leftovers.today < U.leftovers.worth ? `, ${U.leftovers.today} of them today.` : ".") :
+                                                        "");
   const says = {today: "today only", season: "this season", merchant: "travelling merchant", regular: "for regulars"};
   $("goods").replaceChildren(...U.goods.map(x => {
     const l = el("li", x.shelf), c = el("canvas"), d = el("div");

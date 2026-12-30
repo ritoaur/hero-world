@@ -9,6 +9,7 @@ from heroworld.atlas import land
 from heroworld.things import relics
 from heroworld.game.homes import HOME, Homes
 from heroworld.game.husbandry import TREATS
+from heroworld.game.leftovers import SELL, WORTH_IT, Leftovers
 from heroworld.game.shops import RARE, Shops, rare
 
 #            coins, how often a day (days.py); for sales: coins a day
@@ -19,7 +20,7 @@ PAY = {
     "escape": (10, None),
     "invent": (5, 3),
     "sweep": (5, 1),
-    "sale": (1, 15),
+    "sale": (1, 100),
     "gauges": (5, 1),
 }
 WHY = {
@@ -103,10 +104,9 @@ SHOP = {**OWN, **VILLAGE, **HOME}  # in this order: new kinds go last
 STALL = (2, 11, 2, 1)
 TITLES = (("boss", 1, "Bossbreakers"), ("news", 10, "Newshounds"), ("invent", 50, "Master Tinkerers"))
 relics.GOODS.extend(SHOP)
-SAVE, SAVE_ALL, SELL = (
+SAVE, SAVE_ALL = (
     "choose something to save for",
     "choose what the village saves for",
-    "sell what the village can spare",
 )
 
 
@@ -120,7 +120,7 @@ def real(item):
     return kind in SHOP and what in SHOP[kind][1]
 
 
-class Purse(Shops, Homes):
+class Purse(Shops, Homes, Leftovers):
     """The part of Game about coins. Uses its lock, pack and helpers."""
 
     def purse_setup(self, s, config=None):
@@ -277,23 +277,15 @@ class Purse(Shops, Homes):
         return bool(self.for_sale(who))
 
     def surplus(self):
-        """What is above half of what the pack holds and not needed for the plan: {thing: how many}, whole coins only, within the day's limit."""
+        """The goods above a quarter of what a storage place holds and above what is put aside for the plan: {thing: how many}. The
+        treats and the wool, which waits for the blanket, are never among them."""
         keep = self.reserved()
-        each, most = self.pay_of["sale"]
-        room = most - sum(sum(x["coins"].values()) for x in self.today("sale")) // each
         extra = {
-            k: n - max(self.cap() // 4, keep.get(k, 0))
-            for k, n in self.pack.items()
-            if k not in TREATS and k not in ("eggs", "wool")
+            k: n - max(self.cap() // 4, keep.get(k, 0)) for k, n in self.pack.items() if k not in TREATS and k != "wool"
         }
-        extra = {k: n for k, n in sorted(extra.items(), key=lambda q: -q[1]) if n > 0}
-        left = 3 * min(room, sum(extra.values()) // 3)
-        out = {}
-        for k, n in extra.items():
-            if left > 0:
-                out[k] = min(n, left)
-                left -= out[k]
-        return out
+        return {k: n for k, n in sorted(extra.items(), key=lambda q: -q[1]) if n > 0}
+
+    sale_stamp = staticmethod(lambda: time.time())
 
     def purse_options(self, h, at):
         if at != "camp" or self.weary(h):
@@ -307,7 +299,7 @@ class Purse(Shops, Homes):
             out.append(SAVE)
         if not self.goals["fund"] and self.chooser == h and self.any_left("fund"):
             out.append(SAVE_ALL)
-        if sum(self.surplus().values()) >= 9:
+        if self.leftovers_coins() >= WORTH_IT:
             out.append(SELL)
         return out
 
@@ -331,6 +323,7 @@ class Purse(Shops, Homes):
                 else ""
             )
             + self.shops_view(h)
+            + self.leftovers_view()
         )
 
     def purse_do(self, h, a):
@@ -338,19 +331,7 @@ class Purse(Shops, Homes):
         if a in (SAVE, SAVE_ALL):
             self.pick_goal(h, h if a == SAVE else "fund")
         elif a == SELL:
-            with self.cond:
-                s = self.surplus() if at == "camp" else {}
-                n = sum(s.values()) // 3 * self.pay_of["sale"][0]
-                ok = n and self.paid("sale", f"{time.time():.6f}", n)
-                if ok:
-                    for k, c in s.items():
-                        self.put(k, -c)
-            if not ok:
-                self.tell(h, "wanted to sell something, but there was nothing to spare", "fail")
-                return True
-            self.busy_for(h, "at the market", 4)
-            self.tell(h, "sold " + ", ".join(f"{c} {k}" for k, c in s.items()) + " at the market stall")
-            self.did("sell", h, at, ", ".join(s), ok)
+            self.sell_leftovers(h, at)
         elif a.startswith("buy the "):
             w = "fund" if a.endswith(" for the village") else h
             with self.cond:
@@ -448,7 +429,7 @@ class Purse(Shops, Homes):
             village=[name(f"{k}:{w}") for k in VILLAGE for w in self.bought("fund", k)],
             seeds=self.bought("fund", "seeds"),
             titles=self.titles(),
-            shop=self.shops_state(),
+            shop=dict(self.shops_state(), leftovers=self.leftovers_state()),
             heroes={
                 h: dict(
                     coins=self.coins(h),

@@ -423,10 +423,30 @@ and an improved invention keeps its own. A rune shard that is picked up bears on
 - **Test:** `python3 tests/test_runes.py`
 
 ## Coins and the market stall (`purse.py`)
-Coins are paid only for work the code can check: finished Desk items and quests, real bosses beaten or fully scouted, inventions, and surplus
-sold at the stall. Practice pays nothing. A third goes to each hero and the rest to the village. `coins.jsonl` is the only record: append only,
+Coins are paid only for work the code can check: finished Desk items and quests, real bosses beaten or fully scouted, inventions, and leftovers
+sold to the merchant at the stall. Practice pays nothing. A third goes to each hero and the rest to the village. `coins.jsonl` is the only record: append only,
 one line per payment or purchase, each with an id made from the event, so a restart never pays or buys twice. Never overwrite it when updating.
 Change pay and prices in `config.json`, for example `"coins": {"pay": {"boss": 60}, "price": {"hat": 90}}`. Tests: `python3 tests/test_purse.py`.
+
+**The merchant buys the leftovers (`leftovers.py`).** At the camp a hero may "sell the leftovers to the merchant" at the market stall, once
+what is left over is worth 5 coins. Two heaps count as left over:
+
+- **goods** in the stores above a quarter of what a storage place holds and above what is put aside for the next building;
+- **finds** on the camp shelf above two of each kind.
+
+What is held for a reason is never sold: two of every find (the collection stays whole, and one can still go home as a keepsake), the
+trophies, the rune shards (each bears a rune of its own), what a hero keeps at home, milk and honey, and the wool. The price goes by what a
+thing is, in tenths of a coin for a piece:
+
+| | |
+|---|---|
+| goods, by kind | material or raw food 3, food 5, a made good 8 |
+| a find, by how rare it is in the land as it is now | common (found at 4 places or more) 2, uncommon (2 or 3 places) 4, rare (1 place) 6, lost (found nowhere any more) 10 |
+| a find, by what it is made of, told from its name | precious (gold, silver, amber, quartz, prism, pearl, jewel) twice that; metal (brass, bronze, iron, copper, tin, coin, penny, bell, key, hook, dial, nugget) one and a half times |
+
+The merchant takes the biggest heaps first, pays in whole coins, and has 100 coins a day (`PAY["sale"]`); what is left then waits for the next
+day. The heroes are told what the leftovers would bring, and the market panel on the watch page says it too. It is an offer at the camp like
+buying, never a must. Since the sort is told from the name, a silver fish scale counts as silver.
 
 ## The market (shops.py)
 Sixteen pieces are always for sale. Beside them: four pieces that change every day, three for the season, a travelling merchant about two days in seven (rare things at 1.5 times the price), and a piece for regulars after 3, 6, 10 and 15 purchases. The shelves follow from the date and the world's seed, so a restart changes nothing. What a hero saves for stays for sale to them. New goods go at the END of the lists in purse.py: the records hold their numbers.
@@ -767,6 +787,7 @@ the game's own folder beside `server.py`, never inside `heroworld/`. In the code
 | `invent.py` | Inventing |
 | `neighbours.py` | The other peoples of the Ancient era |
 | `purse.py` | Coins |
+| `leftovers.py` | What the merchant buys, and for how much |
 | `shops.py` | What is on the shelves of the market today |
 | `tidy.py` | Looking after the land |
 | `wild.py` | Living out in the world |

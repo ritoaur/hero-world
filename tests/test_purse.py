@@ -334,24 +334,105 @@ def stock():
 
 
 def sell():
-    g, _ = make()
-    g.pack = dict(wood=12, fish=11, stone=3)
-    assert SELL not in g.wild_options(F) or sum(g.surplus().values()) >= 9
-    s = g.surplus()
-    assert s == dict(wood=6, fish=5) or sum(s.values()) % 3 == 0
-    b = dict(g.pack)
-    g.wild_do(F, SELL)
-    assert (
-        sum(bal(g)) * 3 == sum(b.values()) - sum(g.pack.values()) > 0
-        and g.pack["stone"] == 3
-        and all(n >= g.limit() // 2 for k, n in g.pack.items() if k != "stone")
+    """The merchant at the stall buys what is left over: goods above the reserve, and finds above two of a kind. Prices go by kind,
+    by how rare a find is and by what it is made of; what is held for a reason stays."""
+    from collections import Counter
+    from heroworld.game import leftovers as L
+    from heroworld.things import items
+
+    # prices, apart from any land
+    at = Counter(
+        {"blue feather": 9, "brass hook": 4, "red thread": 3, "paper boat": 2, "gold button": 1, "silver bell": 1}
     )
-    for _ in range(9):
-        g.pack = {k: 12 for k in ("wood", "fish", "stone", "reeds", "herbs", "metal")}
-        g.wild_do(F, SELL)
-    assert sum(bal(g)) == PAY["sale"][1]
-    g.pack = dict(wood=12)
-    assert not g.surplus() and SELL not in g.wild_options(F)
+    assert [L.rarity(f, at) for f in ("blue feather", "brass hook", "red thread", "paper boat", "gold button", "moon marble")] == [
+        "common", "common", "uncommon", "uncommon", "rare", "lost",
+    ]  # fmt: skip
+    assert [L.sort(f) for f in ("gold button", "silver bell", "ship's bell", "ladybug tin", "blue feather", "Old Coin")] == [
+        "precious", "precious", "metal", "metal", "plain", "metal",
+    ]  # fmt: skip
+    worth = {
+        f: L.worth(f, at)
+        for f in ("blue feather", "brass hook", "red thread", "gold button", "silver bell", "moon marble")
+    }
+    assert worth == {
+        "blue feather": 2,
+        "brass hook": 3,
+        "red thread": 4,
+        "gold button": 12,
+        "silver bell": 12,
+        "moon marble": 10,
+    }, worth
+    assert set(L.GOODS) == {v[0] for v in items.ITEMS.values()}  # every kind of goods has its price
+    assert L.rarity("crow feather") in (
+        "common",
+        "uncommon",
+        "rare",
+    )  # the land as it is: something that can be found is not lost
+
+    g, _ = make()
+    g.pack = dict(wood=12, fish=11, stone=3, planks=9)
+    g.shelf = {
+        "moon marble": 43,
+        "gold button": 4,
+        "rune shard": 8,
+        "Moss Troll trophy": 3,
+        "paper boat": 2,
+        "sun pebble": 1,
+    }
+    g.things.add((F, items.KEEPSAKES), dict(kind="moon marble"))  # what a hero took home is theirs
+    assert g.spare_finds() == {"moon marble": 41, "gold button": 2}  # two of each stay; trophies and rune shards always
+    assert g.surplus() == dict(wood=6, fish=5, planks=3) and "stone" not in g.surplus()
+    s = g.leftovers()
+    assert [(k, n, where) for k, n, _, where in s] == [
+        ("moon marble", 41, "shelf"),
+        ("wood", 6, "stores"),
+        ("fish", 5, "stores"),
+        ("planks", 3, "stores"),
+        ("gold button", 2, "shelf"),
+    ]  # fmt: skip  the biggest heaps first
+    tenths = 41 * 10 + 6 * 3 + 5 * 3 + 3 * 8 + 2 * L.worth("gold button")
+    assert g.leftovers_coins() == tenths // 10 >= 46
+    assert "would pay" in g.purse_view(F) and str(tenths // 10) in g.purse_view(F)
+    st = g.purse_state()["shop"]["leftovers"]
+    assert st == dict(pieces=57, worth=tenths // 10, today=tenths // 10), st
+    g.h[F]["place"] = "meadow" if "meadow" in land.LAND else next(p for p in land.LAND if p != "camp")
+    assert SELL not in g.purse_options(F, g.h[F]["place"])  # the merchant is at the camp
+    g.h[F]["place"] = "camp"
+    assert SELL in g.wild_options(F)
+    g.wild_do(F, SELL)
+    assert sum(bal(g)) == tenths // 10 and g.feed[-1]["text"].startswith(
+        "sold the leftovers to the merchant at the market stall: moon marble ×41, wood ×6"
+    )
+    assert g.feed[-1]["text"].endswith(f"and 2 other things, for {tenths // 10} coins"), g.feed[-1]["text"]
+    assert g.shelf == {
+        "moon marble": 2,
+        "gold button": 2,
+        "rune shard": 8,
+        "Moss Troll trophy": 3,
+        "paper boat": 2,
+        "sun pebble": 1,
+    }
+    assert g.things.count("moon marble", (F, items.KEEPSAKES)) == 1
+    assert dict(g.pack) == dict(wood=6, fish=6, stone=3, planks=6), dict(g.pack)
+    assert not g.leftovers() and SELL not in g.wild_options(F) and "would pay" not in g.purse_view(F)
+    n = len(g.lines)
+    g.wild_do(F, SELL)  # asked all the same: nothing is sold and nothing is paid
+    assert len(g.lines) == n and g.feed[-1]["kind"] == "fail"
+    # for less than a handful of coins the merchant is not called over
+    g.shelf = {"moon marble": 6}
+    assert g.leftovers_coins() == 4 and SELL not in g.wild_options(F)
+    g.shelf = {"moon marble": 7}
+    assert g.leftovers_coins() == 5 and SELL in g.wild_options(F)
+    # the merchant has only so many coins a day; the rest waits for tomorrow
+    g.shelf = {"moon marble": 2000}
+    left = PAY["sale"][1] - sum(bal(g))
+    assert g.leftovers_coins() == left and g.purse_state()["shop"]["leftovers"]["worth"] == 1998
+    g.wild_do(F, SELL)
+    assert sum(bal(g)) == PAY["sale"][1] and g.shelf == {"moon marble": 2000 - left}  # a coin a piece
+    assert SELL not in g.wild_options(F) and g.purse_state()["shop"]["leftovers"]["today"] == 0
+    clock.off += 86400
+    assert SELL in g.wild_options(F) and g.leftovers_coins() == PAY["sale"][1]
+    clock.off -= 86400
 
 
 def effects():
