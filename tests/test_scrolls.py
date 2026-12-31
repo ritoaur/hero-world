@@ -370,10 +370,16 @@ def long():
 
 
 class Marker(Script):
-    """Marks up as asked, except for the piece that says so."""
+    """Marks up as asked, except for the piece that says so. It counts what it is asked for a quest from the folder, not
+    for a practice quest: with roaming off the heroes begin one whenever no quest waits, also between the two quests of
+    one document and after the last, if the test is slow to hand out the next or to stop the game (a busy machine)."""
+
+    asked = 0
 
     def solve(self, q, text):
-        self.asked = getattr(self, "asked", 0) + 1
+        if q.get("practice"):
+            return "## " + text, True
+        self.asked += 1
         if "SECOND TRY" in text and not getattr(self, "again", 0):
             self.again = 1
             return "Not the same words.", True  # the first answer is no good, the second is
@@ -784,11 +790,10 @@ def ocr():
     )
     t = out.read_text()
     body = t.split("-->\n\n", 1)[1]
-    # the heroes' own model marked up nothing. This check failed twice on a very busy machine with nothing to show for
-    # it, so it says what it saw: how often that model was asked, which pages the reader was not asked for or asked
-    # for beyond the 47, and the last lines of the feed
-    assert not getattr(g.brain, "asked", 0) and sorted(set(eye.asked)) == list(range(47)), (
-        getattr(g.brain, "asked", 0),
+    # the heroes' own model marked up nothing of the document. Should it fail, it says what it saw: how often that
+    # model was asked, which pages the reader was not asked for or asked for beyond the 47, the last lines of the feed
+    assert not g.brain.asked and sorted(set(eye.asked)) == list(range(47)), (
+        g.brain.asked,
         sorted(set(range(47)) ^ set(eye.asked)),
         [f["text"] for f in list(g.feed)[-6:]],
     )

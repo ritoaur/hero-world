@@ -118,7 +118,9 @@ def play(brain, quests, real=0, limit=60, speed=300, roam=0, late=False, check=N
     for t in ts:
         t.start()
     t0 = time.time()
-    while g.finished < quests and time.time() - t0 < limit:
+    # with roaming the journal must get a line too. A roam lasts a set time on the clock, and on a very busy machine the
+    # heroes may not reach a place to look at within the first ones: the game is watched until they have
+    while (g.finished < quests or roam and not g.journal) and time.time() - t0 < limit:
         s = g.state()
         json.dumps(s)
         if s["phase"] == "roam":
